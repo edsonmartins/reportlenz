@@ -1,11 +1,11 @@
 # Tasks — documentos-por-tipo
 
 ## 1. Tipo de documento (starter)
-- [ ] 1.1 SPI `FonteDeDocumento`, `TipoDeDocumento` (builder: seleção/apresentação, tipos, obrigatório,
+- [x] 1.1 SPI `FonteDeDocumento`, `TipoDeDocumento` (builder: seleção/apresentação, tipos, obrigatório,
       padrão, rótulo, tamanho, `solicitar`, enumeração), ordem e grupo, `DocumentoNaoEncontrado` (404)
-- [ ] 1.2 Contrato a partir de `record` Java (gerador de `inputSchema`) ou JSON Schema; colisão
+- [x] 1.2 Contrato a partir de `record` Java (gerador de `inputSchema`) ou JSON Schema; colisão
       apresentação × campo reprova o boot
-- [ ] 1.3 Registro dos tipos e `GET /documentos/tipos`
+- [x] 1.3 Registro dos tipos e `GET /documentos/tipos`
 - [ ] 1.4 Lista de valores (`opcoes`, dependente de outros parâmetros) e `GET .../parametros/{nome}/opcoes`;
       validação cruzada (`validar`)
 

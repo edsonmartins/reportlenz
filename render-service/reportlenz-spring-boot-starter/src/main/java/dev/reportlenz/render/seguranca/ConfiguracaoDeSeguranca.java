@@ -155,6 +155,8 @@ public class ConfiguracaoDeSeguranca {
                             .requestMatchers(HttpMethod.POST, p + "/assist/**").hasAuthority(DESIGNER)
                             .requestMatchers(HttpMethod.POST, p + "/publish/verificar").hasAuthority(DESIGNER)
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes").hasAuthority(DESIGNER)
+                            // Tipos de documento para "Novo modelo para…" (ADR-028).
+                            .requestMatchers(HttpMethod.GET, p + "/documentos/tipos").hasAuthority(DESIGNER)
                             // Publicador: muda o status de versões (published é imutável).
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/publicar").hasAuthority(PUBLICADOR)
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/deprecar").hasAuthority(PUBLICADOR)

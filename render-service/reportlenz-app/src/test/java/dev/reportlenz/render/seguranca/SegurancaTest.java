@@ -185,6 +185,14 @@ class SegurancaTest {
                 .content(corpoPreview())).andExpect(status().isForbidden());
     }
 
+    /** ADR-028 §6: a galeria "Novo modelo para…" é do designer. */
+    @Test
+    void tiposDeDocumentoSoParaODesigner() throws Exception {
+        mvc.perform(get("/documentos/tipos")).andExpect(status().isUnauthorized());
+        mvc.perform(comToken(get("/documentos/tipos"), "ana")).andExpect(status().isOk());
+        mvc.perform(comToken(get("/documentos/tipos"), "erp")).andExpect(status().isForbidden());
+    }
+
     @Test
     void papelDeOutroClientNaoVale() throws Exception {
         mvc.perform(comToken(post("/render/batch"), "intruso").contentType(MediaType.APPLICATION_JSON)
