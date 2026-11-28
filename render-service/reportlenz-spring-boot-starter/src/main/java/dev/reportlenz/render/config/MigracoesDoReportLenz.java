@@ -19,6 +19,11 @@ import org.springframework.stereotype.Component;
  * ADR-026, histórico na tabela padrão) recebem o V1/V2, que são idempotentes
  * (IF NOT EXISTS).
  *
+ * A partir do V3 (ADR-027) há scripts por banco, em
+ * {@code reportlenz/db/migration-sqlite} e {@code reportlenz/db/migration-postgresql}:
+ * o SQLite não remove UNIQUE com ALTER TABLE. Outro banco falha no boot com a
+ * lista dos suportados.
+ *
  * ORDEM: roda como SmartLifecycle na fase mais baixa — DEPOIS de todos os
  * beans (inclusive o Flyway da aplicação, que espera encontrar a base vazia
  * na primeira execução; nossas tabelas antes dele o fariam recusar a
@@ -66,12 +71,31 @@ public class MigracoesDoReportLenz implements SmartLifecycle {
         return Integer.MIN_VALUE;
     }
 
+    /** Pasta dos scripts específicos do banco (ADR-027). */
+    String banco() {
+        String produto;
+        try (var conexao = dataSource.getConnection()) {
+            produto = conexao.getMetaData().getDatabaseProductName();
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException("[MIGRACOES] não foi possível identificar o banco do ReportLenz", e);
+        }
+        String nome = produto == null ? "" : produto.toLowerCase(java.util.Locale.ROOT);
+        if (nome.contains("sqlite")) {
+            return "sqlite";
+        }
+        if (nome.contains("postgresql")) {
+            return "postgresql";
+        }
+        throw new IllegalStateException("[MIGRACOES] banco \"" + produto
+                + "\" não é suportado pelo registro do ReportLenz (suportados: SQLite e PostgreSQL)");
+    }
+
     /** @return quantas migrações foram aplicadas */
     public int migrar() {
         var resultado = Flyway.configure()
                 .dataSource(dataSource)
                 .table(tabela)
-                .locations("classpath:reportlenz/db/migration")
+                .locations("classpath:reportlenz/db/migration", "classpath:reportlenz/db/migration-" + banco())
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
                 .load()

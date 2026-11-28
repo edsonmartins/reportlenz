@@ -15,7 +15,8 @@ import org.springframework.stereotype.Repository;
 /**
  * Estado durável do batch em SQLite (decisão 2026-07-09; PostgreSQL quando o
  * registro de templates do ADR-009 chegar). A idempotência do lote vive na
- * UNIQUE de `idempotency_key`; a de item, na PK (job_id, idx) das saídas.
+ * UNIQUE de (tenant_id, idempotency_key) — a mesma chave em tenants diferentes
+ * são lotes diferentes (ADR-027); a de item, na PK (job_id, idx) das saídas.
  */
 @Repository
 @RecursoBatch
@@ -24,7 +25,8 @@ public class RepositorioDeJobs {
 
     public record JobCriado(String jobId, boolean novo) {}
 
-    public record EntradaDoJob(String jrxml, String inputSchemaJson, String payloadsJson) {}
+    /** `tenant`: o escopo em que o lote foi submetido; o worker resolve subreports nele (ADR-027). */
+    public record EntradaDoJob(String tenant, String jrxml, String inputSchemaJson, String payloadsJson) {}
 
     public record SaidaDeItem(int idx, String referencia, String erro) {}
 
@@ -37,15 +39,16 @@ public class RepositorioDeJobs {
     }
 
     /** Cria o job ou devolve o existente para a mesma idempotencyKey. */
-    public JobCriado criarSeNovo(String idempotencyKey, String jrxml, String inputSchemaJson, String payloadsJson, int total) {
+    public JobCriado criarSeNovo(String tenant, String idempotencyKey, String jrxml, String inputSchemaJson, String payloadsJson, int total) {
         String agora = Instant.now().toString();
         String novoId = UUID.randomUUID().toString();
         int inseridas = jdbc.sql("""
-                        INSERT INTO render_job (id, idempotency_key, status, total, jrxml, input_schema, payloads, criado_em, atualizado_em)
-                        VALUES (:id, :chave, 'queued', :total, :jrxml, :schema, :payloads, :agora, :agora)
-                        ON CONFLICT(idempotency_key) DO NOTHING
+                        INSERT INTO render_job (id, tenant_id, idempotency_key, status, total, jrxml, input_schema, payloads, criado_em, atualizado_em)
+                        VALUES (:id, :tenant, :chave, 'queued', :total, :jrxml, :schema, :payloads, :agora, :agora)
+                        ON CONFLICT(tenant_id, idempotency_key) DO NOTHING
                         """)
                 .param("id", novoId)
+                .param("tenant", tenant)
                 .param("chave", idempotencyKey)
                 .param("total", total)
                 .param("jrxml", jrxml)
@@ -57,7 +60,8 @@ public class RepositorioDeJobs {
         if (inseridas > 0) {
             return new JobCriado(novoId, true);
         }
-        String existente = jdbc.sql("SELECT id FROM render_job WHERE idempotency_key = :chave")
+        String existente = jdbc.sql("SELECT id FROM render_job WHERE tenant_id = :tenant AND idempotency_key = :chave")
+                .param("tenant", tenant)
                 .param("chave", idempotencyKey)
                 .query(String.class)
                 .single();
@@ -65,9 +69,9 @@ public class RepositorioDeJobs {
     }
 
     public Optional<EntradaDoJob> carregarEntrada(String jobId) {
-        return jdbc.sql("SELECT jrxml, input_schema, payloads FROM render_job WHERE id = :id")
+        return jdbc.sql("SELECT tenant_id, jrxml, input_schema, payloads FROM render_job WHERE id = :id")
                 .param("id", jobId)
-                .query((rs, i) -> new EntradaDoJob(rs.getString("jrxml"), rs.getString("input_schema"), rs.getString("payloads")))
+                .query((rs, i) -> new EntradaDoJob(rs.getString("tenant_id"), rs.getString("jrxml"), rs.getString("input_schema"), rs.getString("payloads")))
                 .optional();
     }
 
@@ -136,9 +140,11 @@ public class RepositorioDeJobs {
         }
     }
 
-    public Optional<EstadoDoJob> consultar(String jobId) {
-        Optional<EstadoDoJob> job = jdbc.sql("SELECT id, status, total, concluidos, falhas FROM render_job WHERE id = :id")
+    /** O job do tenant; o de outro tenant não existe para ele (404, ADR-027). */
+    public Optional<EstadoDoJob> consultar(String tenant, String jobId) {
+        Optional<EstadoDoJob> job = jdbc.sql("SELECT id, status, total, concluidos, falhas FROM render_job WHERE id = :id AND tenant_id = :tenant")
                 .param("id", jobId)
+                .param("tenant", tenant)
                 .query((rs, i) -> new EstadoDoJob(
                         rs.getString("id"),
                         rs.getString("status"),

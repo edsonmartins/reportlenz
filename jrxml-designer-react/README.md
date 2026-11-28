@@ -91,6 +91,22 @@ import { ReportLenzPreview } from '@archbase/reportlenz-designer-react';
 />
 ```
 
+### Backend multi-tenant
+
+`getHeaders` devolve cabeçalhos extras, pedidos a cada chamada. O caso típico é o tenant num backend com o
+starter embarcado (ADR-027):
+
+```tsx
+<ReportLenzDesigner
+  apiBaseUrl="/api/v1/reportlenz"
+  getAccessToken={() => auth.token()}
+  getHeaders={() => ({ 'X-TENANT-ID': sessao.tenantId })}
+/>
+```
+
+`getHeaders` não substitui o `Authorization` nem os cabeçalhos que o componente já põe (`Content-Type`).
+Os modelos da plataforma chegam com `global: true`: o tenant os abre, e salvar cria a cópia dele.
+
 ## Segurança
 
 - O componente não faz login: o token vem de `getAccessToken`.

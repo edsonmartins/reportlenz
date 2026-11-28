@@ -47,7 +47,9 @@ public class ConfiguracaoDoMotor {
             @Value("${reportlenz.recursos.urls-permitidas:}") List<String> urlsPermitidas,
             ObjectProvider<ResolvedorDeSubreports> registro) {
         ResolvedorDeSubreports resolvedor = registro.getIfAvailable();
-        return new ContextoJasperRestrito(urlsPermitidas, resolvedor == null ? null : resolvedor::compilar);
+        return resolvedor == null
+                ? new ContextoJasperRestrito(urlsPermitidas)
+                : ContextoJasperRestrito.porFill(urlsPermitidas, resolvedor::compiladorDoFill);
     }
 
     @Bean

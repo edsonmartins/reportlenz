@@ -15,7 +15,7 @@ import { Alert, Group, Loader, Text } from '@mantine/core';
 import type { ReportTemplate } from '@archbase/reportlenz-jrxml-core';
 import { parseJrxml, serializeJrxml } from '@archbase/reportlenz-jrxml-core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { criarClienteDaApi, type ObterToken } from './api/cliente';
+import { criarClienteDaApi, type ObterCabecalhos, type ObterToken } from './api/cliente';
 import { AreaDeTrabalho } from './designer/AreaDeTrabalho';
 import { ProvedorDeIntegracao, type EventoPublicado, type EventoSalvo, type Integracao, type Recursos } from './designer/integracao';
 import { criarInstanciaDoDesigner, ProvedorDeInstancia } from './instancia';
@@ -25,6 +25,11 @@ export interface PropsDeConexao {
   apiBaseUrl?: string;
   /** Token Bearer pedido a CADA chamada; o componente nunca o guarda. */
   getAccessToken?: ObterToken;
+  /**
+   * Cabeçalhos extras pedidos a CADA chamada (ADR-027), ex. `X-TENANT-ID` num
+   * backend multi-tenant. Não substituem o `Authorization`.
+   */
+  getHeaders?: ObterCabecalhos;
   /** O serviço respondeu 401 (token expirado/inválido). */
   onNaoAutorizado?: () => void;
 }
@@ -79,6 +84,7 @@ export function ReportLenzDesigner(props: ReportLenzDesignerProps) {
         criarClienteDaApi({
           apiBaseUrl: atuais.current.apiBaseUrl,
           getAccessToken: () => atuais.current.getAccessToken?.(),
+          getHeaders: () => atuais.current.getHeaders?.() ?? {},
           onNaoAutorizado: () => atuais.current.onNaoAutorizado?.(),
         })(caminho, init),
     }),

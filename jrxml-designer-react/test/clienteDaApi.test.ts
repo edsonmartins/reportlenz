@@ -44,6 +44,23 @@ describe('jrxml-designer-react · cliente da API', () => {
     expect(aoNegar).toHaveBeenCalledTimes(1);
   });
 
+  it('getHeaders (ADR-027) é pedido a cada chamada e não troca Authorization nem os cabeçalhos do chamador', async () => {
+    const f = chamadas();
+    let tenant = 'acme';
+    const api = criarClienteDaApi({
+      getAccessToken: () => 'tok',
+      getHeaders: () => Promise.resolve({ 'X-TENANT-ID': tenant, Authorization: 'Bearer forjado', 'Content-Type': 'text/plain' }),
+    });
+    await api('/x', { headers: { 'Content-Type': 'application/json' } });
+    tenant = 'outra';
+    await api('/x');
+    const h = (i: number) => new Headers((f.mock.calls[i]?.[1] as RequestInit).headers);
+    expect(h(0).get('X-TENANT-ID')).toBe('acme');
+    expect(h(1).get('X-TENANT-ID')).toBe('outra');
+    expect(h(0).get('Authorization')).toBe('Bearer tok');
+    expect(h(0).get('Content-Type')).toBe('application/json');
+  });
+
   it('nada vai para web storage', async () => {
     chamadas();
     await criarClienteDaApi({ getAccessToken: () => 'segredo' })('/x');

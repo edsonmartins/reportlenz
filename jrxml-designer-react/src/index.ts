@@ -10,5 +10,5 @@ export type { PropsDeConexao, PropsDoModoControlado, PropsDoModoRegistro, Report
 export { ReportLenzPreview } from './ReportLenzPreview';
 export type { ReportLenzPreviewProps } from './ReportLenzPreview';
 export type { EventoPublicado, EventoSalvo, Recursos } from './designer/integracao';
-export type { ObterToken } from './api/cliente';
+export type { ObterCabecalhos, ObterToken } from './api/cliente';
 export type { ZoomDoPreview } from './preview/previewStore';

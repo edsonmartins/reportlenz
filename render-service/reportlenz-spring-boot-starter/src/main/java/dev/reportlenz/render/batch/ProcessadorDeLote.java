@@ -43,27 +43,31 @@ public class ProcessadorDeLote implements SmartLifecycle {
     private final ValidadorDePayload validador;
     private final ArmazenamentoDeSaida armazenamento;
     private final ObservationRegistry observacoes;
+    private final dev.reportlenz.render.tenant.TenantDoReportLenz tenants;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     private final AtomicBoolean rodando = new AtomicBoolean(false);
     private Thread trabalhador;
 
     public ProcessadorDeLote(FilaDeRender fila, RepositorioDeJobs repositorio, PipelineDeRender pipeline,
-            ValidadorDePayload validador, ArmazenamentoDeSaida armazenamento, ObservationRegistry observacoes) {
+            ValidadorDePayload validador, ArmazenamentoDeSaida armazenamento, ObservationRegistry observacoes,
+            dev.reportlenz.render.tenant.TenantDoReportLenz tenants) {
         this.fila = fila;
         this.repositorio = repositorio;
         this.pipeline = pipeline;
         this.validador = validador;
         this.armazenamento = armazenamento;
         this.observacoes = observacoes;
+        this.tenants = tenants;
     }
 
     /** Registry opcional (ADR-026): aplicação sem actuator não tem um — spans viram NOOP. */
     @org.springframework.beans.factory.annotation.Autowired
     public ProcessadorDeLote(FilaDeRender fila, RepositorioDeJobs repositorio, PipelineDeRender pipeline,
             ValidadorDePayload validador, ArmazenamentoDeSaida armazenamento,
-            org.springframework.beans.factory.ObjectProvider<ObservationRegistry> observacoes) {
-        this(fila, repositorio, pipeline, validador, armazenamento, observacoes.getIfAvailable(() -> ObservationRegistry.NOOP));
+            org.springframework.beans.factory.ObjectProvider<ObservationRegistry> observacoes,
+            dev.reportlenz.render.tenant.TenantDoReportLenz tenants) {
+        this(fila, repositorio, pipeline, validador, armazenamento, observacoes.getIfAvailable(() -> ObservationRegistry.NOOP), tenants);
     }
 
     // ------------------------------------------------------------------ ciclo
@@ -135,7 +139,13 @@ public class ProcessadorDeLote implements SmartLifecycle {
         }
         repositorio.atualizarStatus(jobId, "running");
         log.info("[BATCH] processando job {}", jobId);
+        // Sem requisição no worker: subreports resolvem no tenant que submeteu o lote (ADR-027).
+        tenants.como(entrada.tenant(), () -> processarItens(jobId, entrada));
+        repositorio.atualizarStatus(jobId, "done");
+        log.info("[BATCH] job {} concluído", jobId);
+    }
 
+    private void processarItens(String jobId, RepositorioDeJobs.EntradaDoJob entrada) {
         List<Map<String, Object>> payloads =
                 mapper.readValue(entrada.payloadsJson(), new TypeReference<List<Map<String, Object>>>() {});
         Map<String, Object> inputSchema = entrada.inputSchemaJson() == null
@@ -162,8 +172,5 @@ public class ProcessadorDeLote implements SmartLifecycle {
                 repositorio.registrarSaida(jobId, idx, null, e.getMessage());
             }
         }
-
-        repositorio.atualizarStatus(jobId, "done");
-        log.info("[BATCH] job {} concluído", jobId);
     }
 }

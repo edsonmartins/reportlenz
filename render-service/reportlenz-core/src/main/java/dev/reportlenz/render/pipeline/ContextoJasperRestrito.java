@@ -1,6 +1,8 @@
 package dev.reportlenz.render.pipeline;
 
 import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
@@ -8,6 +10,7 @@ import org.slf4j.LoggerFactory;
 
 import net.sf.jasperreports.engine.DefaultJasperReportsContext;
 import net.sf.jasperreports.engine.JRRuntimeException;
+import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.JasperReportsContext;
 import net.sf.jasperreports.engine.SimpleJasperReportsContext;
 import net.sf.jasperreports.repo.DefaultRepositoryService;
@@ -39,26 +42,46 @@ public class ContextoJasperRestrito {
     private static final Logger log = LoggerFactory.getLogger(ContextoJasperRestrito.class);
 
     private final SimpleJasperReportsContext contexto;
+    private final List<String> prefixos;
+    /** null = o mesmo resolvedor em todo fill (sem estado do chamador a capturar). */
+    private final Supplier<Function<String, JasperReport>> subreportsDoFill;
 
     /** Sem resolução de subreport (`repo:` recusado) — testes e uso fora do Spring. */
     public ContextoJasperRestrito(List<String> urlsPermitidas) {
-        this(urlsPermitidas, (java.util.function.Function<String, net.sf.jasperreports.engine.JasperReport>) null);
+        this(urlsPermitidas, (Function<String, JasperReport>) null);
     }
 
     /**
      * @param subreports resolve `repo:<codename>[@n]` em JasperReport (ADR-020);
      *                   null = subreport sempre recusado
      */
-    public ContextoJasperRestrito(List<String> urlsPermitidas,
-            java.util.function.Function<String, net.sf.jasperreports.engine.JasperReport> subreports) {
-        List<String> prefixos = urlsPermitidas.stream()
+    public ContextoJasperRestrito(List<String> urlsPermitidas, Function<String, JasperReport> subreports) {
+        this(urlsPermitidas, subreports, null);
+    }
+
+    private ContextoJasperRestrito(List<String> urlsPermitidas, Function<String, JasperReport> subreports,
+            Supplier<Function<String, JasperReport>> subreportsDoFill) {
+        this.prefixos = urlsPermitidas.stream()
                 .filter(p -> p != null && !p.isBlank()).map(String::strip).toList();
+        this.subreportsDoFill = subreportsDoFill;
         this.contexto = new SimpleJasperReportsContext(DefaultJasperReportsContext.getInstance());
         // Ordem importa: a política decide ANTES do default tentar resolver.
         contexto.setExtensions(RepositoryService.class,
                 List.of(new PoliticaDeRecursos(prefixos, subreports), new DefaultRepositoryService(contexto)));
         log.info("[RECURSOS] contexto restrito: arquivos=off, subreport por localização=off, prefixos de URL={}",
                 prefixos.size());
+    }
+
+    /**
+     * Resolvedor de subreport obtido a cada fill (ADR-027): {@code subreportsDoFill}
+     * é chamado no thread que inicia o fill, e o resolvedor devolvido vale para o
+     * fill inteiro — inclusive para os subreports que a JasperReports preenche em
+     * threads do pool, onde o estado do chamador (ex.: tenant) já não existe.
+     */
+    public static ContextoJasperRestrito porFill(List<String> urlsPermitidas,
+            Supplier<Function<String, JasperReport>> subreportsDoFill) {
+        java.util.Objects.requireNonNull(subreportsDoFill, "subreportsDoFill");
+        return new ContextoJasperRestrito(urlsPermitidas, uri -> subreportsDoFill.get().apply(uri), subreportsDoFill);
     }
 
     /** Contexto sem nenhuma URL externa — testes e uso fora do Spring. */
@@ -68,6 +91,78 @@ public class ContextoJasperRestrito {
 
     public JasperReportsContext contexto() {
         return contexto;
+    }
+
+    /**
+     * O contexto de UM fill: o base, ou — com {@link #porFill} — uma vista dele
+     * cujo serviço de repositório usa o resolvedor fixado agora. Chame no thread
+     * de quem pediu o render.
+     */
+    public JasperReportsContext paraOFill() {
+        if (subreportsDoFill == null) {
+            return contexto;
+        }
+        return new ContextoDoFill(contexto, prefixos, subreportsDoFill.get());
+    }
+
+    /**
+     * Vista do contexto base para um fill: tudo delega ao base (propriedades,
+     * extensões e os valores que o engine guarda em cache), menos o serviço de
+     * repositório, que leva o resolvedor de subreport daquele fill.
+     */
+    static final class ContextoDoFill implements JasperReportsContext {
+
+        private final JasperReportsContext base;
+        private final List<RepositoryService> repositorio;
+
+        ContextoDoFill(JasperReportsContext base, List<String> prefixos, Function<String, JasperReport> subreports) {
+            this.base = base;
+            this.repositorio = List.of(new PoliticaDeRecursos(prefixos, subreports), new DefaultRepositoryService(this));
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        public <T> List<T> getExtensions(Class<T> tipo) {
+            if (RepositoryService.class.equals(tipo)) {
+                return (List<T>) repositorio;
+            }
+            return base.getExtensions(tipo);
+        }
+
+        @Override
+        public Object getValue(String chave) {
+            return base.getValue(chave);
+        }
+
+        @Override
+        public Object getOwnValue(String chave) {
+            return base.getOwnValue(chave);
+        }
+
+        @Override
+        public void setValue(String chave, Object valor) {
+            base.setValue(chave, valor);
+        }
+
+        @Override
+        public String getProperty(String chave) {
+            return base.getProperty(chave);
+        }
+
+        @Override
+        public void setProperty(String chave, String valor) {
+            base.setProperty(chave, valor);
+        }
+
+        @Override
+        public void removeProperty(String chave) {
+            base.removeProperty(chave);
+        }
+
+        @Override
+        public java.util.Map<String, String> getProperties() {
+            return base.getProperties();
+        }
     }
 
     /** Política de localização: devolve null (segue ao default) só para o que é permitido. */

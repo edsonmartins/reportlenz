@@ -234,6 +234,24 @@ A aplicação de teste `exemplos/host-spring` prova a convivência no CI.
 Peças do motor, como o cache de compilação e a fonte de subreports, são `@ConditionalOnMissingBean`: a
 aplicação pode trocá-las.
 
+**Aplicação multi-tenant (ADR-027):** registre um `ProvedorDeTenant` e o registro e o batch passam a ser
+por tenant.
+
+```java
+@Bean
+ProvedorDeTenant provedorDeTenant() {
+    return () -> TenantDaRequisicao.atual()             // "" = escopo global (modelos da plataforma)
+            .orElseThrow(() -> new TenantAusente("sem X-TENANT-ID"));   // 400 TENANT_AUSENTE
+}
+```
+
+- O codename e a `idempotencyKey` são únicos por tenant. O job de um tenant não existe para o outro.
+- Quando o tenant não tem o template, ele lê o do escopo global (`global: true`). Salvar cria a cópia
+  dele. Publicar ou deprecar o global dá 403.
+- Subreports resolvem no tenant de quem pediu o render, em qualquer profundidade e no worker do batch.
+- Sem o bean, tudo fica no escopo global, como antes.
+- No front: `getHeaders={() => ({ 'X-TENANT-ID': tenant })}`.
+
 A publicação no Maven Central está descrita em [Publicação](#publicação-npm-e-maven-central).
 
 ### Publicação (npm e Maven Central)

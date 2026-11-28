@@ -12,6 +12,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import dev.reportlenz.render.publish.RepositorioDeTemplates;
+import dev.reportlenz.render.tenant.TenantDoReportLenz;
 import net.sf.jasperreports.engine.JRRuntimeException;
 import net.sf.jasperreports.engine.JRSubreport;
 import net.sf.jasperreports.engine.JasperReport;
@@ -22,6 +23,10 @@ import net.sf.jasperreports.engine.xml.JRXmlLoader;
  * Subreport por codename publicado (ADR-020): busca o JRXML no registro de
  * templates e compila pelo MESMO caminho do render — cache por sha256
  * (ADR-008) + anti-Pull + G7 (ADR-016). Nada de arquivo/URL/classpath.
+ *
+ * Tenant (ADR-027): o registro resolve no tenant em vigor. No fill, o tenant é
+ * capturado no thread do chamador ({@link #fixar()}, {@link #compiladorDoFill()})
+ * e reaplicado nas threads do pool da JasperReports que preenchem os subreports.
  */
 @Component
 @RecursoRegistro
@@ -30,11 +35,27 @@ public class ResolvedorDeSubreports implements FonteDeSubreports {
     private final RepositorioDeTemplates repositorio;
     private final CompiladorJrxml compilador;
     private final CacheDeCompilacao cache;
+    private final TenantDoReportLenz tenants;
 
-    public ResolvedorDeSubreports(RepositorioDeTemplates repositorio, CompiladorJrxml compilador, CacheDeCompilacao cache) {
+    public ResolvedorDeSubreports(RepositorioDeTemplates repositorio, CompiladorJrxml compilador, CacheDeCompilacao cache,
+            TenantDoReportLenz tenants) {
         this.repositorio = repositorio;
         this.compilador = compilador;
         this.cache = cache;
+        this.tenants = tenants;
+    }
+
+    /** A fonte deste fill, presa ao tenant em vigor agora (ADR-027). */
+    @Override
+    public FonteDeSubreports fixar() {
+        String tenant = tenants.atual();
+        return ref -> tenants.como(tenant, () -> jrxml(ref));
+    }
+
+    /** O compilador de `repo:` deste fill, preso ao tenant em vigor agora (ADR-027). */
+    public java.util.function.Function<String, JasperReport> compiladorDoFill() {
+        String tenant = tenants.atual();
+        return localizacao -> tenants.como(tenant, () -> compilar(localizacao));
     }
 
     @Override

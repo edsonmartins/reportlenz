@@ -103,7 +103,8 @@ public class TemplatesControlador {
         return ResponseEntity.ok(Map.of("status", "deprecated", "version", version));
     }
 
-    public record VersaoResumo(int version, String status, String jrxmlHash, String criadoEm, String criadoPor) {}
+    /** `global` = modelo da plataforma, visível ao tenant só para leitura (ADR-027). */
+    public record VersaoResumo(int version, String status, String jrxmlHash, String criadoEm, String criadoPor, boolean global) {}
 
     @GetMapping("/templates/{codename}")
     public ResponseEntity<?> listar(@PathVariable String codename) {
@@ -113,7 +114,7 @@ public class TemplatesControlador {
                     .body(new TratadorDeErros.ErroResponse("TEMPLATE_INEXISTENTE", codename));
         }
         return ResponseEntity.ok(versoes.stream()
-                .map(v -> new VersaoResumo(v.version(), v.status(), v.jrxmlHash(), v.criadoEm(), v.criadoPor()))
+                .map(v -> new VersaoResumo(v.version(), v.status(), v.jrxmlHash(), v.criadoEm(), v.criadoPor(), v.global()))
                 .toList());
     }
 
@@ -126,7 +127,8 @@ public class TemplatesControlador {
                         "status", v.status(),
                         "jrxml", v.jrxml(),
                         "inputSchema", lerSchema(v.inputSchemaJson()),
-                        "jrxmlHash", v.jrxmlHash())))
+                        "jrxmlHash", v.jrxmlHash(),
+                        "global", v.global())))
                 .orElseGet(() -> naoEncontrada(codename, version));
     }
 

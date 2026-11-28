@@ -15,7 +15,8 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Flyway (ADR-018, change endurecimento-operacional/2.1) — cenário "Banco
  * legado": um SQLite criado pelo antigo schema.sql (sem histórico do Flyway)
- * migra sem erro e sem perder dados; banco novo recebe V1 + V2.
+ * migra sem erro e sem perder dados; banco novo recebe V1 a V3. O V3 (ADR-027)
+ * leva os dados existentes para o escopo global e torna o codename único por tenant.
  */
 class MigracoesTest {
 
@@ -66,7 +67,7 @@ class MigracoesTest {
                 assertThat(rs.next()).isTrue();
                 assertThat(rs.getString(1)).isEqualTo("legado");
             }
-            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2");
+            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2 3");
             try (ResultSet rs = st.executeQuery(
                     "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_render_job_retencao'")) {
                 assertThat(rs.next()).isTrue();
@@ -75,9 +76,9 @@ class MigracoesTest {
     }
 
     @Test
-    void bancoNovoRecebeV1EV2() throws Exception {
+    void bancoNovoRecebeV1aV3() throws Exception {
         String url = "jdbc:sqlite:" + tmp.resolve("novo.db");
-        assertThat(migrarReportLenz(url)).isEqualTo(2);
+        assertThat(migrarReportLenz(url)).isEqualTo(3);
         // Idempotente: segunda execução não aplica nada.
         assertThat(migrarReportLenz(url)).isZero();
     }
@@ -94,16 +95,64 @@ class MigracoesTest {
                 .locations("classpath:aplicacao-hospedeira/db/migration").load();
         assertThat(daAplicacao.migrate().migrationsExecuted).isEqualTo(2);
 
-        assertThat(migrarReportLenz(url)).isEqualTo(2);
+        assertThat(migrarReportLenz(url)).isEqualTo(3);
 
         try (Connection c = DriverManager.getConnection(url); Statement st = c.createStatement()) {
             assertThat(versoes(st, "flyway_schema_history")).isEqualTo("1 2");
-            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2");
+            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2 3");
             try (ResultSet rs = st.executeQuery("SELECT count(*) FROM pedido_da_aplicacao")) {
                 assertThat(rs.next()).isTrue();
             }
         }
         // A aplicação segue validando o próprio histórico (nada estranho nele).
         assertThat(daAplicacao.validateWithResult().validationSuccessful).isTrue();
+    }
+
+    /**
+     * V3 (ADR-027) sobre um banco com dados do V2: templates, versões e jobs
+     * vão para o escopo global; o codename e a idempotencyKey passam a ser
+     * únicos por tenant.
+     */
+    @Test
+    void v3LevaOsDadosParaOEscopoGlobalEUnicidadePorTenant() throws Exception {
+        String url = "jdbc:sqlite:" + tmp.resolve("v2.db");
+        org.sqlite.SQLiteDataSource ds = new org.sqlite.SQLiteDataSource();
+        ds.setUrl(url);
+        Flyway.configure().dataSource(ds).table("reportlenz_schema_history")
+                .locations("classpath:reportlenz/db/migration").target("2").load().migrate();
+        try (Connection c = DriverManager.getConnection(url); Statement st = c.createStatement()) {
+            st.execute("INSERT INTO report_template (id, codename, criado_em) VALUES ('t1', 'fatura', '2026-01-01')");
+            st.execute("INSERT INTO report_template_version (id, template_id, version, jrxml, input_schema, jrxml_hash, status, criado_em)"
+                    + " VALUES ('v1', 't1', 1, '<x/>', '{}', 'h', 'published', '2026-01-01')");
+            st.execute("INSERT INTO render_job (id, idempotency_key, status, total, jrxml, payloads, criado_em, atualizado_em)"
+                    + " VALUES ('j1', 'lote-1', 'done', 1, '<x/>', '[]', '2026-01-01', '2026-01-01')");
+        }
+
+        assertThat(migrarReportLenz(url)).isEqualTo(1);
+
+        try (Connection c = DriverManager.getConnection(url); Statement st = c.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT t.tenant_id, v.status FROM report_template_version v"
+                    + " JOIN report_template t ON t.id = v.template_id WHERE v.id = 'v1'")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString(1)).isEmpty();
+                assertThat(rs.getString(2)).isEqualTo("published");
+            }
+            try (ResultSet rs = st.executeQuery("SELECT tenant_id FROM render_job WHERE id = 'j1'")) {
+                assertThat(rs.next()).isTrue();
+                assertThat(rs.getString(1)).isEmpty();
+            }
+            // Mesmo codename e mesma chave em outro tenant: permitidos.
+            st.execute("INSERT INTO report_template (id, tenant_id, codename, criado_em) VALUES ('t2', 'acme', 'fatura', '2026-01-02')");
+            st.execute("INSERT INTO render_job (id, tenant_id, idempotency_key, status, total, jrxml, payloads, criado_em, atualizado_em)"
+                    + " VALUES ('j2', 'acme', 'lote-1', 'queued', 1, '<x/>', '[]', '2026-01-02', '2026-01-02')");
+            // No mesmo tenant: recusados.
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> st.execute(
+                    "INSERT INTO report_template (id, tenant_id, codename, criado_em) VALUES ('t3', 'acme', 'fatura', '2026-01-03')"))
+                    .hasMessageContaining("UNIQUE");
+            try (ResultSet rs = st.executeQuery(
+                    "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_render_job_retencao'")) {
+                assertThat(rs.next()).isTrue();
+            }
+        }
     }
 }
