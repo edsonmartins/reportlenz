@@ -10,10 +10,10 @@
       validação cruzada (`validar`)
 
 ## 2. Vínculo e compatibilidade
-- [ ] 2.1 Migração V4 (`report_document_link`, constantes) por tenant com queda no global
-- [ ] 2.2 Compatibilidade template × tipo (campos e `$P`); `PUT /documentos/{tipo}/vinculos` (publicador)
-- [ ] 2.3 Reconferência no publish de template vinculado e no boot (vínculo inválido → 409)
-- [ ] 2.4 `GET /documentos/{tipo}` (impressor): parâmetros, modelos, padrão, constantes, validade
+- [x] 2.1 Migração V4 (`report_document_link`, constantes) por tenant com queda no global
+- [x] 2.2 Compatibilidade template × tipo (campos e `$P`); `PUT /documentos/{tipo}/vinculos` (publicador)
+- [x] 2.3 Reconferência no publish de template vinculado e no boot (vínculo inválido → 409)
+- [x] 2.4 `GET /documentos/{tipo}` (impressor): parâmetros, modelos, padrão, constantes, validade
 
 ## 3. Execução
 - [ ] 3.1 Resolução em camadas no servidor (padrão, constante, cliente, constante fixa) + validação

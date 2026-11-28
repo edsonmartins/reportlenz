@@ -161,6 +161,9 @@ public class ConfiguracaoDeSeguranca {
                             .requestMatchers(HttpMethod.GET, p + "/documentos/tipos").hasAuthority(DESIGNER)
                             // Impressor: lista de valores de parâmetro (ADR-028 §3).
                             .requestMatchers(HttpMethod.GET, p + "/documentos/*/parametros/*/opcoes").hasAuthority(IMPRESSOR)
+                            .requestMatchers(HttpMethod.GET, p + "/documentos/*").hasAnyAuthority(IMPRESSOR, PUBLICADOR, DESIGNER)
+                            // Publicador: vínculos tipo → modelos (ADR-028 §2).
+                            .requestMatchers(HttpMethod.PUT, p + "/documentos/*/vinculos").hasAuthority(PUBLICADOR)
                             // Publicador: muda o status de versões (published é imutável).
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/publicar").hasAuthority(PUBLICADOR)
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/deprecar").hasAuthority(PUBLICADOR)

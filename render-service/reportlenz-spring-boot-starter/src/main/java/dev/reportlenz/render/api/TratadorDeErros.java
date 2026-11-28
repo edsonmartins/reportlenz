@@ -59,6 +59,15 @@ public class TratadorDeErros {
                 .body(new ErroResponse("DOCUMENTO_NAO_ENCONTRADO", "documento não encontrado"));
     }
 
+    /** Corpo de erro com a lista de problemas (vínculos, ADR-028 §2). */
+    public record ErroComProblemasResponse(String codigo, String mensagem, java.util.List<String> problemas) {}
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.VinculosDeDocumentos.VinculosInvalidos.class)
+    public ResponseEntity<ErroComProblemasResponse> vinculosInvalidos(dev.reportlenz.render.documentos.VinculosDeDocumentos.VinculosInvalidos e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(new ErroComProblemasResponse("VINCULOS_INVALIDOS", "vínculos recusados", e.problemas()));
+    }
+
     /** Corpo do 422 de parâmetros (ADR-028 §3): uma violação por parâmetro. */
     public record ErroDeParametrosResponse(String codigo, String mensagem,
             java.util.List<dev.reportlenz.render.documentos.Violacao> violacoes) {}

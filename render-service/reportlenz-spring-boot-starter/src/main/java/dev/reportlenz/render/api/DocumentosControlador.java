@@ -1,5 +1,6 @@
 package dev.reportlenz.render.api;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -16,8 +19,11 @@ import dev.reportlenz.render.config.RecursoRegistro;
 import dev.reportlenz.render.documentos.Opcao;
 import dev.reportlenz.render.documentos.Parametro;
 import dev.reportlenz.render.documentos.RegistroDeDocumentos;
+import dev.reportlenz.render.documentos.RepositorioDeVinculos;
 import dev.reportlenz.render.documentos.RepresentacaoDoTipo;
 import dev.reportlenz.render.documentos.ValidadorDeParametros;
+import dev.reportlenz.render.documentos.VinculosDeDocumentos;
+import dev.reportlenz.render.seguranca.IdentidadeAtual;
 
 /** Documentos por tipo (ADR-028 §6). */
 @RestController
@@ -31,9 +37,11 @@ public class DocumentosControlador {
     static final String PREFIXO_INFORMADO = "p.";
 
     private final RegistroDeDocumentos registro;
+    private final VinculosDeDocumentos vinculos;
 
-    public DocumentosControlador(RegistroDeDocumentos registro) {
+    public DocumentosControlador(RegistroDeDocumentos registro, VinculosDeDocumentos vinculos) {
         this.registro = registro;
+        this.vinculos = vinculos;
     }
 
     /** Tipos, contrato e parâmetros — a galeria "Novo modelo para…" do designer. */
@@ -85,6 +93,72 @@ public class DocumentosControlador {
         }
         List<Opcao> limitadas = opcoes == null ? List.of() : opcoes.stream().limit(MAXIMO_DE_OPCOES).toList();
         return ResponseEntity.ok(RepresentacaoDoTipo.opcoes(limitadas));
+    }
+
+    /**
+     * O tipo com os modelos que valem para o tenant (ADR-028 §6): padrão,
+     * constantes, versão published e validade conferida agora.
+     */
+    @GetMapping("/documentos/{tipo}")
+    public ResponseEntity<?> tipo(@PathVariable String tipo) {
+        var registrado = registro.tipo(tipo).orElse(null);
+        if (registrado == null) {
+            return naoEncontrado("TIPO_INEXISTENTE", tipo);
+        }
+        Map<String, Object> corpo = RepresentacaoDoTipo.de(registrado.tipo());
+        corpo.put("modelos", vinculos.visiveis(registrado.tipo()).stream().map(DocumentosControlador::representar).toList());
+        return ResponseEntity.ok(corpo);
+    }
+
+    /** Uma constante no corpo do PUT. */
+    public record ConstanteRequest(Object valor, boolean fixa) {}
+
+    public record ModeloRequest(String codename, boolean padrao, Map<String, ConstanteRequest> constantes) {}
+
+    public record VinculosRequest(List<ModeloRequest> modelos) {}
+
+    /**
+     * Substitui os vínculos do tipo no escopo do tenant (ADR-028 §2); lista
+     * vazia volta a valer o global. 422 {@code VINCULOS_INVALIDOS} com a lista.
+     */
+    @PutMapping("/documentos/{tipo}/vinculos")
+    public ResponseEntity<?> vincular(@PathVariable String tipo, @RequestBody VinculosRequest request) {
+        var registrado = registro.tipo(tipo).orElse(null);
+        if (registrado == null) {
+            return naoEncontrado("TIPO_INEXISTENTE", tipo);
+        }
+        List<VinculosDeDocumentos.PedidoDeVinculo> pedidos = new ArrayList<>();
+        for (ModeloRequest m : request.modelos() == null ? List.<ModeloRequest>of() : request.modelos()) {
+            Map<String, RepositorioDeVinculos.Constante> constantes = new LinkedHashMap<>();
+            if (m.constantes() != null) {
+                m.constantes().forEach((nome, c) -> constantes.put(nome,
+                        c == null ? null : new RepositorioDeVinculos.Constante(c.valor(), c.fixa())));
+            }
+            pedidos.add(new VinculosDeDocumentos.PedidoDeVinculo(m.codename(), m.padrao(), constantes));
+        }
+        vinculos.substituir(registrado.tipo(), pedidos, IdentidadeAtual.ator());
+        return tipo(tipo);
+    }
+
+    private static Map<String, Object> representar(VinculosDeDocumentos.VinculoVisto visto) {
+        var v = visto.vinculo();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("codename", v.codename());
+        m.put("padrao", v.padrao());
+        m.put("global", v.global());
+        m.put("versao", visto.versao());
+        m.put("valido", visto.valido());
+        m.put("problemas", visto.problemas());
+        List<Map<String, Object>> constantes = new ArrayList<>();
+        v.constantes().forEach((nome, c) -> {
+            Map<String, Object> cm = new LinkedHashMap<>();
+            cm.put("parametro", nome);
+            cm.put("valor", RepresentacaoDoTipo.valorJson(c.valor()));
+            cm.put("fixa", c.fixa());
+            constantes.add(cm);
+        });
+        m.put("constantes", constantes);
+        return m;
     }
 
     private static ResponseEntity<TratadorDeErros.ErroResponse> naoEncontrado(String codigo, String alvo) {

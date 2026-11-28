@@ -15,7 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 /**
  * Flyway (ADR-018, change endurecimento-operacional/2.1) — cenário "Banco
  * legado": um SQLite criado pelo antigo schema.sql (sem histórico do Flyway)
- * migra sem erro e sem perder dados; banco novo recebe V1 a V3. O V3 (ADR-027)
+ * migra sem erro e sem perder dados; banco novo recebe V1 a V4. O V3 (ADR-027)
  * leva os dados existentes para o escopo global e torna o codename único por tenant.
  */
 class MigracoesTest {
@@ -67,7 +67,7 @@ class MigracoesTest {
                 assertThat(rs.next()).isTrue();
                 assertThat(rs.getString(1)).isEqualTo("legado");
             }
-            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2 3");
+            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2 3 4");
             try (ResultSet rs = st.executeQuery(
                     "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_render_job_retencao'")) {
                 assertThat(rs.next()).isTrue();
@@ -76,9 +76,9 @@ class MigracoesTest {
     }
 
     @Test
-    void bancoNovoRecebeV1aV3() throws Exception {
+    void bancoNovoRecebeV1aV4() throws Exception {
         String url = "jdbc:sqlite:" + tmp.resolve("novo.db");
-        assertThat(migrarReportLenz(url)).isEqualTo(3);
+        assertThat(migrarReportLenz(url)).isEqualTo(4);
         // Idempotente: segunda execução não aplica nada.
         assertThat(migrarReportLenz(url)).isZero();
     }
@@ -95,11 +95,11 @@ class MigracoesTest {
                 .locations("classpath:aplicacao-hospedeira/db/migration").load();
         assertThat(daAplicacao.migrate().migrationsExecuted).isEqualTo(2);
 
-        assertThat(migrarReportLenz(url)).isEqualTo(3);
+        assertThat(migrarReportLenz(url)).isEqualTo(4);
 
         try (Connection c = DriverManager.getConnection(url); Statement st = c.createStatement()) {
             assertThat(versoes(st, "flyway_schema_history")).isEqualTo("1 2");
-            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2 3");
+            assertThat(versoes(st, "reportlenz_schema_history")).isEqualTo("0 1 2 3 4");
             try (ResultSet rs = st.executeQuery("SELECT count(*) FROM pedido_da_aplicacao")) {
                 assertThat(rs.next()).isTrue();
             }
@@ -128,7 +128,7 @@ class MigracoesTest {
                     + " VALUES ('j1', 'lote-1', 'done', 1, '<x/>', '[]', '2026-01-01', '2026-01-01')");
         }
 
-        assertThat(migrarReportLenz(url)).isEqualTo(1);
+        assertThat(migrarReportLenz(url)).isEqualTo(2);
 
         try (Connection c = DriverManager.getConnection(url); Statement st = c.createStatement()) {
             try (ResultSet rs = st.executeQuery("SELECT t.tenant_id, v.status FROM report_template_version v"

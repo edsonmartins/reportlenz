@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -195,6 +196,13 @@ class SegurancaTest {
         // Lista de valores é do impressor (o designer sozinho não imprime).
         mvc.perform(comToken(get("/documentos/x/parametros/y/opcoes"), "ana")).andExpect(status().isForbidden());
         mvc.perform(comToken(get("/documentos/x/parametros/y/opcoes"), "imp")).andExpect(status().isNotFound());
+        // Tipo com modelos: impressor, publicador e designer leem; vínculos só o publicador grava.
+        mvc.perform(comToken(get("/documentos/x"), "imp")).andExpect(status().isNotFound());
+        mvc.perform(comToken(get("/documentos/x"), "erp")).andExpect(status().isForbidden());
+        mvc.perform(comToken(put("/documentos/x/vinculos"), "ana").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"modelos\":[]}")).andExpect(status().isForbidden());
+        mvc.perform(comToken(put("/documentos/x/vinculos"), "bia").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"modelos\":[]}")).andExpect(status().isNotFound());
     }
 
     @Test

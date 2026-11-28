@@ -113,6 +113,9 @@ public final class TipoDeDocumento {
             if (!CODIGO.matcher(codigo).matches()) {
                 throw invalido("código inválido: minúsculas, dígitos, '.', '_' e '-', até 100 caracteres");
             }
+            if ("tipos".equals(codigo)) {
+                throw invalido("o código \"tipos\" é reservado (rota GET /documentos/tipos)");
+            }
             if (contrato == null) {
                 throw invalido("sem contrato: declare contrato(record) ou contrato(inputSchema)");
             }
