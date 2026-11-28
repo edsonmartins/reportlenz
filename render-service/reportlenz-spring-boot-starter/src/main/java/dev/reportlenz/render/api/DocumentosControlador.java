@@ -1,19 +1,34 @@
 package dev.reportlenz.render.api;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.reportlenz.render.config.RecursoRegistro;
+import dev.reportlenz.render.documentos.Opcao;
+import dev.reportlenz.render.documentos.Parametro;
 import dev.reportlenz.render.documentos.RegistroDeDocumentos;
 import dev.reportlenz.render.documentos.RepresentacaoDoTipo;
+import dev.reportlenz.render.documentos.ValidadorDeParametros;
 
 /** Documentos por tipo (ADR-028 §6). */
 @RestController
 @RecursoRegistro
 public class DocumentosControlador {
+
+    /** Teto de opções devolvidas por consulta: a lista é para escolher, não para exportar. */
+    static final int MAXIMO_DE_OPCOES = 200;
+
+    /** Prefixo dos parâmetros já informados na query string ({@code p.estabelecimentoId=...}). */
+    static final String PREFIXO_INFORMADO = "p.";
 
     private final RegistroDeDocumentos registro;
 
@@ -25,5 +40,54 @@ public class DocumentosControlador {
     @GetMapping("/documentos/tipos")
     public List<Map<String, Object>> tipos() {
         return registro.tipos().stream().map(RepresentacaoDoTipo::de).toList();
+    }
+
+    /**
+     * Lista de valores de um parâmetro (ADR-028 §3). Os parâmetros já
+     * informados vão como {@code p.<nome>=<valor>} e alimentam a lista
+     * dependente; {@code busca} filtra pelo texto digitado.
+     */
+    @GetMapping("/documentos/{tipo}/parametros/{nome}/opcoes")
+    public ResponseEntity<?> opcoes(@PathVariable String tipo, @PathVariable String nome,
+            @RequestParam(required = false) String busca, @RequestParam Map<String, String> query) {
+        var registrado = registro.tipo(tipo).orElse(null);
+        if (registrado == null) {
+            return naoEncontrado("TIPO_INEXISTENTE", tipo);
+        }
+        Parametro parametro = registrado.tipo().parametro(nome).orElse(null);
+        if (parametro == null) {
+            return naoEncontrado("PARAMETRO_INEXISTENTE", tipo + "." + nome);
+        }
+        if (!parametro.isRestrito()) {
+            return ResponseEntity.badRequest().body(new TratadorDeErros.ErroResponse("SEM_OPCOES",
+                    "\"" + nome + "\" não tem opções nem lista de valores"));
+        }
+
+        List<Opcao> opcoes;
+        if (parametro.temListaDeValores()) {
+            Map<String, String> informados = new LinkedHashMap<>();
+            query.forEach((chave, valor) -> {
+                if (chave.startsWith(PREFIXO_INFORMADO) && !chave.equals(PREFIXO_INFORMADO + nome)) {
+                    informados.put(chave.substring(PREFIXO_INFORMADO.length()), valor);
+                }
+            });
+            var convertidos = ValidadorDeParametros.converter(registrado.tipo(), informados);
+            if (!convertidos.valido()) {
+                return ResponseEntity.unprocessableEntity().body(new TratadorDeErros.ErroDeParametrosResponse(
+                        "PARAMETROS_INVALIDOS", "parâmetros informados inválidos", convertidos.violacoes()));
+            }
+            opcoes = registrado.fonte().opcoes(nome, busca, convertidos.parametros());
+        } else {
+            String filtro = busca == null ? "" : busca.strip().toLowerCase(Locale.ROOT);
+            opcoes = parametro.opcoes().stream()
+                    .filter(o -> filtro.isEmpty() || o.rotulo().toLowerCase(Locale.ROOT).contains(filtro))
+                    .toList();
+        }
+        List<Opcao> limitadas = opcoes == null ? List.of() : opcoes.stream().limit(MAXIMO_DE_OPCOES).toList();
+        return ResponseEntity.ok(RepresentacaoDoTipo.opcoes(limitadas));
+    }
+
+    private static ResponseEntity<TratadorDeErros.ErroResponse> naoEncontrado(String codigo, String alvo) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new TratadorDeErros.ErroResponse(codigo, alvo));
     }
 }

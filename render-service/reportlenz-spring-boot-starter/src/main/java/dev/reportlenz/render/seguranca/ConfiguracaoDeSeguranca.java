@@ -56,6 +56,8 @@ public class ConfiguracaoDeSeguranca {
     public static final String DESIGNER = "reportlenz-designer";
     public static final String PUBLICADOR = "reportlenz-publicador";
     public static final String BATCH = "reportlenz-batch";
+    /** Imprime documentos por tipo (ADR-028 §6). */
+    public static final String IMPRESSOR = "reportlenz-impressor";
 
     /** Nome do bean da cadeia do ReportLenz (a cadeia de reserva da aplicação o ignora). */
     public static final String NOME_DA_CADEIA = "reportLenzSecurityFilterChain";
@@ -157,6 +159,8 @@ public class ConfiguracaoDeSeguranca {
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes").hasAuthority(DESIGNER)
                             // Tipos de documento para "Novo modelo para…" (ADR-028).
                             .requestMatchers(HttpMethod.GET, p + "/documentos/tipos").hasAuthority(DESIGNER)
+                            // Impressor: lista de valores de parâmetro (ADR-028 §3).
+                            .requestMatchers(HttpMethod.GET, p + "/documentos/*/parametros/*/opcoes").hasAuthority(IMPRESSOR)
                             // Publicador: muda o status de versões (published é imutável).
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/publicar").hasAuthority(PUBLICADOR)
                             .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/deprecar").hasAuthority(PUBLICADOR)

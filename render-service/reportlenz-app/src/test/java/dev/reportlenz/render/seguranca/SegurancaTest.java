@@ -86,6 +86,7 @@ class SegurancaTest {
     void tokens() {
         when(decoder.decode(anyString())).thenThrow(new BadJwtException("token inválido"));
         registrar("ana", jwt("ana", List.of(ConfiguracaoDeSeguranca.DESIGNER), Map.of()));
+        registrar("imp", jwt("imp", List.of(ConfiguracaoDeSeguranca.IMPRESSOR), Map.of()));
         registrar("bia", jwt("bia", List.of(ConfiguracaoDeSeguranca.DESIGNER, ConfiguracaoDeSeguranca.PUBLICADOR), Map.of()));
         // Service account: papel como CLIENT role (resource_access.reportlenz.roles).
         registrar("erp", jwt("service-account-erp", List.of(),
@@ -191,6 +192,9 @@ class SegurancaTest {
         mvc.perform(get("/documentos/tipos")).andExpect(status().isUnauthorized());
         mvc.perform(comToken(get("/documentos/tipos"), "ana")).andExpect(status().isOk());
         mvc.perform(comToken(get("/documentos/tipos"), "erp")).andExpect(status().isForbidden());
+        // Lista de valores é do impressor (o designer sozinho não imprime).
+        mvc.perform(comToken(get("/documentos/x/parametros/y/opcoes"), "ana")).andExpect(status().isForbidden());
+        mvc.perform(comToken(get("/documentos/x/parametros/y/opcoes"), "imp")).andExpect(status().isNotFound());
     }
 
     @Test

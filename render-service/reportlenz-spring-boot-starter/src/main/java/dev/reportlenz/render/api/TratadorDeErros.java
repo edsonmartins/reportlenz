@@ -52,6 +52,17 @@ public class TratadorDeErros {
                 .body(new ErroResponse("VERSAO_IMUTAVEL", e.getMessage()));
     }
 
+    /** Registro inexistente ou fora do alcance do usuário (ADR-028 §1) — sem distinguir os dois. */
+    @ExceptionHandler(dev.reportlenz.render.documentos.DocumentoNaoEncontrado.class)
+    public ResponseEntity<ErroResponse> documentoNaoEncontrado(dev.reportlenz.render.documentos.DocumentoNaoEncontrado e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErroResponse("DOCUMENTO_NAO_ENCONTRADO", "documento não encontrado"));
+    }
+
+    /** Corpo do 422 de parâmetros (ADR-028 §3): uma violação por parâmetro. */
+    public record ErroDeParametrosResponse(String codigo, String mensagem,
+            java.util.List<dev.reportlenz.render.documentos.Violacao> violacoes) {}
+
     /** Requisição sem tenant resolvível (ADR-027). */
     @ExceptionHandler(dev.reportlenz.render.tenant.TenantAusente.class)
     public ResponseEntity<ErroResponse> tenantAusente(dev.reportlenz.render.tenant.TenantAusente e) {

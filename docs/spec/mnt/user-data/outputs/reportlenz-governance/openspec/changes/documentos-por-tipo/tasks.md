@@ -6,7 +6,7 @@
 - [x] 1.2 Contrato a partir de `record` Java (gerador de `inputSchema`) ou JSON Schema; colisão
       apresentação × campo reprova o boot
 - [x] 1.3 Registro dos tipos e `GET /documentos/tipos`
-- [ ] 1.4 Lista de valores (`opcoes`, dependente de outros parâmetros) e `GET .../parametros/{nome}/opcoes`;
+- [x] 1.4 Lista de valores (`opcoes`, dependente de outros parâmetros) e `GET .../parametros/{nome}/opcoes`;
       validação cruzada (`validar`)
 
 ## 2. Vínculo e compatibilidade
