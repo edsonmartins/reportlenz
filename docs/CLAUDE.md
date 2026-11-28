@@ -115,7 +115,14 @@ headless   contrato   React      pro         governança
       aplicação usa (`JwtDecoder`, `corsConfigurationSource`, `UserDetailsService`, `ObservationRegistry`
       obrigatório).
     - Recurso novo condicional: `@RecursoRegistro`/`@RecursoBatch`/`@RecursoAssistente`.
-    - Migração nova em `classpath:reportlenz/db/migration`.
+    - Migração nova em `classpath:reportlenz/db/migration` (portável); a partir do V3, o que não é
+      portável vai em `migration-sqlite` e `migration-postgresql`, com o mesmo número nas duas.
+  - `multi-tenant-embarcado` (ADR-027): SPI `ProvedorDeTenant` (sem bean = escopo global `""`).
+    - Registro e batch por tenant; o tenant lê o global quando não tem o template e só grava no dele.
+    - Subreport resolve no tenant do chamador: `FonteDeSubreports.fixar()` + contexto Jasper por fill
+      (`paraOFill()`), porque subreports preenchem em threads do pool do engine. Nunca leia o tenant
+      de ThreadLocal dentro do fill.
+    - Componente: `getHeaders` (ex.: `X-TENANT-ID`).
   - Publicação (`release.yml`, tag `v*`):
     - **npm:** escopo `@archbase` (`@archbase/reportlenz-*`), no processo do archbase-react.
     - **Maven Central:** `br.com.archbase` (namespace do Archbase; os pacotes Java seguem `dev.reportlenz.*`), no processo do archflow (perfil `maven-central`, POM achatado,

@@ -52,8 +52,13 @@ public final class MotorReportLenz {
         this.compilador = new CompiladorJrxml();
         this.cache = c.cache != null ? c.cache : new CacheDeCompilacaoEmMemoria();
         FonteDeSubreports fonte = c.subreports;
-        ContextoJasperRestrito contexto = new ContextoJasperRestrito(c.urlsPermitidas,
-                fonte == null ? null : uri -> compilarSubreport(fonte, uri));
+        ContextoJasperRestrito contexto = fonte == null
+                ? new ContextoJasperRestrito(c.urlsPermitidas)
+                : ContextoJasperRestrito.porFill(c.urlsPermitidas, () -> {
+                    // No thread do chamador, antes do fill (ADR-027).
+                    FonteDeSubreports fixa = fonte.fixar();
+                    return uri -> compilarSubreport(fixa, uri);
+                });
         this.pipeline = new PipelineDeRender(compilador, cache, c.observacoes, contexto);
         this.validador = new ValidadorDePayload();
         this.gates = new VerificadorDeGates(compilador, fonte);

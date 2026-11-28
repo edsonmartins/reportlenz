@@ -44,6 +44,7 @@ export function ReportLenzPreview(props: ReportLenzPreviewProps) {
       criarClienteDaApi({
         apiBaseUrl: atuais.current.apiBaseUrl,
         getAccessToken: () => atuais.current.getAccessToken?.(),
+        getHeaders: () => atuais.current.getHeaders?.() ?? {},
         onNaoAutorizado: () => atuais.current.onNaoAutorizado?.(),
       })(caminho, init),
   );

@@ -81,10 +81,12 @@ public class PipelineDeRender {
         Map<String, Object> registro = CoercaoDePayload.coagirRegistro(comChavesAchatadas(payload), classes);
         Map<String, Object> parametros = parametrosDeclarados(report, registro);
         JRDataSource datasource = new JRMapCollectionDataSource(linhasDoMestre(report, payload, registro, classes));
+        // Fixado aqui, no thread do chamador: os subreports preenchem em threads do pool (ADR-027).
+        var contextoDoFill = recursos.paraOFill();
         try {
             return Observation.createNotStarted("render.fill", observacoes).observe(() -> {
                 try {
-                    return JasperFillManager.getInstance(recursos.contexto()).fill(report, parametros, datasource);
+                    return JasperFillManager.getInstance(contextoDoFill).fill(report, parametros, datasource);
                 } catch (Exception e) {
                     throw new FalhaDeRender("falha no fill: " + e.getMessage(), e);
                 }

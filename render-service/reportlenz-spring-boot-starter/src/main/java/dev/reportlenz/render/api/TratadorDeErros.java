@@ -52,6 +52,20 @@ public class TratadorDeErros {
                 .body(new ErroResponse("VERSAO_IMUTAVEL", e.getMessage()));
     }
 
+    /** Requisição sem tenant resolvível (ADR-027). */
+    @ExceptionHandler(dev.reportlenz.render.tenant.TenantAusente.class)
+    public ResponseEntity<ErroResponse> tenantAusente(dev.reportlenz.render.tenant.TenantAusente e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(new ErroResponse("TENANT_AUSENTE", e.getMessage()));
+    }
+
+    /** Publicar/deprecar o modelo da plataforma (ou de outro tenant) — ADR-027. */
+    @ExceptionHandler(dev.reportlenz.render.publish.RepositorioDeTemplates.VersaoDeOutroEscopo.class)
+    public ResponseEntity<ErroResponse> versaoDeOutroEscopo(dev.reportlenz.render.publish.RepositorioDeTemplates.VersaoDeOutroEscopo e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(new ErroResponse("TEMPLATE_DE_OUTRO_ESCOPO", e.getMessage()));
+    }
+
     /** IA indisponível degrada sem quebrar o designer (RFC-005/ADR-014). */
     @ExceptionHandler(dev.reportlenz.render.assist.ErroDoAssistente.IaIndisponivel.class)
     public ResponseEntity<ErroResponse> iaIndisponivel(dev.reportlenz.render.assist.ErroDoAssistente.IaIndisponivel e) {

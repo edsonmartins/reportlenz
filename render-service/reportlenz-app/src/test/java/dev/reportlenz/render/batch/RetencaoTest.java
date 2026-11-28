@@ -99,7 +99,7 @@ class RetencaoTest {
 
     @Test
     void cenarioDoSpec_mensagemVenenosaTambemZeraPayloads() {
-        var criado = repositorio.criarSeNovo("ret-poison-" + UUID.randomUUID(), JRXML, null, "[{\"nome\":\"x\"}]", 1);
+        var criado = repositorio.criarSeNovo("", "ret-poison-" + UUID.randomUUID(), JRXML, null, "[{\"nome\":\"x\"}]", 1);
         repositorio.atualizarStatus(criado.jobId(), "running");
         assertThat(payloads(criado.jobId())).isEqualTo("[{\"nome\":\"x\"}]");
         repositorio.atualizarStatus(criado.jobId(), "failed"); // caminho do poison cap
@@ -135,10 +135,10 @@ class RetencaoTest {
 
     @Test
     void cenarioDoSpec_jobEmAndamentoAntigoNaoEPurgado() {
-        var criado = repositorio.criarSeNovo("ret-running-" + UUID.randomUUID(), JRXML, null, "[{}]", 1);
+        var criado = repositorio.criarSeNovo("", "ret-running-" + UUID.randomUUID(), JRXML, null, "[{}]", 1);
         repositorio.atualizarStatus(criado.jobId(), "running");
         envelhecer(criado.jobId(), 90);
         purga.executar(Instant.now());
-        assertThat(repositorio.consultar(criado.jobId())).isPresent();
+        assertThat(repositorio.consultar("", criado.jobId())).isPresent();
     }
 }

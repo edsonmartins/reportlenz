@@ -35,6 +35,7 @@ public class BatchController {
     private final FilaDeRender fila;
     private final dev.reportlenz.render.publish.RepositorioDeTemplates templates;
     private final dev.reportlenz.render.storage.ArmazenamentoDeSaida armazenamento;
+    private final dev.reportlenz.render.tenant.TenantDoReportLenz tenants;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     /** ADR-018 §2: teto de itens por lote (payloads ficam num único JSON no banco). */
@@ -43,12 +44,14 @@ public class BatchController {
     public BatchController(RepositorioDeJobs repositorio, FilaDeRender fila,
             dev.reportlenz.render.publish.RepositorioDeTemplates templates,
             dev.reportlenz.render.storage.ArmazenamentoDeSaida armazenamento,
+            dev.reportlenz.render.tenant.TenantDoReportLenz tenants,
             @org.springframework.beans.factory.annotation.Value("${reportlenz.limites.batch-max-itens:20000}") int maxItens) {
         this.maxItens = maxItens;
         this.repositorio = repositorio;
         this.fila = fila;
         this.templates = templates;
         this.armazenamento = armazenamento;
+        this.tenants = tenants;
     }
 
     /**
@@ -101,6 +104,7 @@ public class BatchController {
         String inputSchemaJson = versaoPublicada.inputSchemaJson();
 
         var criado = repositorio.criarSeNovo(
+                tenants.atual(),
                 request.idempotencyKey(),
                 jrxml,
                 inputSchemaJson,
@@ -124,7 +128,7 @@ public class BatchController {
 
     @GetMapping("/render/batch/{jobId}")
     public ResponseEntity<StatusResponse> status(@PathVariable String jobId) {
-        return repositorio.consultar(jobId)
+        return repositorio.consultar(tenants.atual(), jobId)
                 .map(estado -> ResponseEntity.ok(new StatusResponse(
                         estado.jobId(),
                         estado.status(),
