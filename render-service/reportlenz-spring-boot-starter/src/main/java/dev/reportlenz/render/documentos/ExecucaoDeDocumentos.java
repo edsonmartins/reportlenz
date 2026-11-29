@@ -184,8 +184,29 @@ public class ExecucaoDeDocumentos {
             throw new IllegalStateException("a fonte de \"" + tipo.codigo() + "\" precisa devolver um objeto (record ou Map)");
         }
         @SuppressWarnings("unchecked")
-        Map<String, Object> mapa = new LinkedHashMap<>((Map<String, Object>) arvore);
+        Map<String, Object> mapa = (Map<String, Object>) semNulos(arvore);
         return mapa;
+    }
+
+    /**
+     * Valor nulo é campo ausente (0.2.1): o contrato declara o tipo do valor (RFC-002), e um {@code null} de record ou de
+     * Map violaria o {@code inputSchema}. O campo ausente chega ao template como nulo, igual.
+     */
+    @SuppressWarnings("unchecked")
+    static Object semNulos(Object no) {
+        if (no instanceof Map<?, ?> m) {
+            Map<String, Object> limpo = new LinkedHashMap<>();
+            ((Map<String, Object>) m).forEach((k, v) -> {
+                if (v != null) {
+                    limpo.put(k, semNulos(v));
+                }
+            });
+            return limpo;
+        }
+        if (no instanceof List<?> l) {
+            return l.stream().map(ExecucaoDeDocumentos::semNulos).toList();
+        }
+        return no;
     }
 
     private Map<String, Object> schema(Versao versao) {
