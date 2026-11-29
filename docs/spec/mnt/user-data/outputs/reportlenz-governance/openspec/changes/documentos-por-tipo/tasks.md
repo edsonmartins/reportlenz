@@ -32,6 +32,11 @@
 - [x] 5.3 Modal com PDF, imprimir e baixar; 422 nos campos, 404, 401
 
 ## 6. Validação
-- [ ] 6.1 Testes Spring dos cenários (incl. constante fixa, campo de dado recusado, 404, tenant)
-- [ ] 6.2 Testes de componente dos cenários do diálogo; exemplo em `exemplos/host-spring` + `host-react`
-- [ ] 6.3 Suíte completa no SQLite e no PostgreSQL; E2E
+- [x] 6.1 Testes Spring dos cenários (incl. constante fixa, campo de dado recusado, 404, tenant)
+- [x] 6.2 Testes de componente dos cenários do diálogo; exemplo em `exemplos/host-spring` + `host-react`
+      Nota: o host-react fala com o standalone, que não registra tipos (eles vêm da aplicação); lá o E2E
+      cobre pacote + CORS + "documento indisponível". A impressão completa é provada no host-spring
+      (DocumentoPorTipoTest) e nos testes de componente.
+- [x] 6.3 Suíte completa no SQLite e no PostgreSQL; E2E
+      Nota: no PostgreSQL, com `REPORTLENZ_DB_POOL=10` os contextos Spring em cache passam de 100
+      conexões; o CI usa 5 (verde).

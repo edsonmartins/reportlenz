@@ -34,7 +34,7 @@ public class SegurancaDaAplicacao {
         // No modo "aplicacao" a aplicação concede os papéis do ReportLenz (ADR-026 §3, ADR-028 §6).
         return new InMemoryUserDetailsManager(
                 User.withUsername("operador").password("{noop}senha-de-teste")
-                        .authorities("ROLE_OPERADOR", "reportlenz-designer").build(),
+                        .authorities("ROLE_OPERADOR", "reportlenz-designer", "reportlenz-publicador", "reportlenz-impressor").build(),
                 User.withUsername("visitante").password("{noop}senha-de-teste").authorities("ROLE_OPERADOR").build());
     }
 }
