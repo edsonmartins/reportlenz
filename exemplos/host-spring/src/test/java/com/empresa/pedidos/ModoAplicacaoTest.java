@@ -17,7 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * reportlenz.seguranca.modo=aplicacao (ADR-026 §3): o ReportLenz NÃO registra
  * cadeia; a aplicação protege também /reportlenz/** (aqui, HTTP Basic) e o
- * ator da auditoria é o principal dela.
+ * ator da auditoria é o principal dela. Os papéis reportlenz-* que ela concede
+ * valem pela mesma matriz do modo keycloak (ADR-028 §6).
  */
 @SpringBootTest(properties = "reportlenz.seguranca.modo=aplicacao")
 @AutoConfigureMockMvc
@@ -42,6 +43,10 @@ class ModoAplicacaoTest {
         mvc.perform(post("/reportlenz/templates/modo_aplicacao/versoes").with(httpBasic("operador", "senha-de-teste"))
                         .contentType("application/json").content(corpo))
                 .andExpect(status().isOk());
+        // Autenticado pela aplicação, mas sem papel do ReportLenz: 403.
+        mvc.perform(post("/reportlenz/templates/modo_aplicacao/versoes").with(httpBasic("visitante", "senha-de-teste"))
+                        .contentType("application/json").content(corpo))
+                .andExpect(status().isForbidden());
         assertThat(jdbc.sql("""
                 SELECT a.actor FROM report_template_audit a
                 JOIN report_template_version v ON v.id = a.version_id

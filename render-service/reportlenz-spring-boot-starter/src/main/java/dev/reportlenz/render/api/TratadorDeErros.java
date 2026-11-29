@@ -72,6 +72,33 @@ public class TratadorDeErros {
     public record ErroDeParametrosResponse(String codigo, String mensagem,
             java.util.List<dev.reportlenz.render.documentos.Violacao> violacoes) {}
 
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ParametrosInvalidos.class)
+    public ResponseEntity<ErroDeParametrosResponse> parametrosInvalidos(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ParametrosInvalidos e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(new ErroDeParametrosResponse("PARAMETROS_INVALIDOS", "parâmetros inválidos", e.violacoes()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.TipoInexistente.class)
+    public ResponseEntity<ErroResponse> tipoInexistente(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.TipoInexistente e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErroResponse("TIPO_INEXISTENTE", e.getMessage()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ModeloNaoVinculado.class)
+    public ResponseEntity<ErroResponse> modeloNaoVinculado(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ModeloNaoVinculado e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErroResponse("MODELO_NAO_VINCULADO", e.getMessage()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.SemModelo.class)
+    public ResponseEntity<ErroResponse> semModelo(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.SemModelo e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErroResponse("SEM_MODELO", e.getMessage()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.VinculoIncompativel.class)
+    public ResponseEntity<ErroComProblemasResponse> vinculoIncompativel(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.VinculoIncompativel e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErroComProblemasResponse("VINCULO_INCOMPATIVEL", "o modelo vinculado não serve ao tipo", e.problemas()));
+    }
+
     /** Requisição sem tenant resolvível (ADR-027). */
     @ExceptionHandler(dev.reportlenz.render.tenant.TenantAusente.class)
     public ResponseEntity<ErroResponse> tenantAusente(dev.reportlenz.render.tenant.TenantAusente e) {

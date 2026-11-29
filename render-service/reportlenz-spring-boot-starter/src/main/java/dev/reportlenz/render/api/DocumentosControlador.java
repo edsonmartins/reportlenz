@@ -10,12 +10,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import dev.reportlenz.render.config.RecursoRegistro;
+import dev.reportlenz.render.documentos.ExecucaoDeDocumentos;
 import dev.reportlenz.render.documentos.Opcao;
 import dev.reportlenz.render.documentos.Parametro;
 import dev.reportlenz.render.documentos.RegistroDeDocumentos;
@@ -38,10 +40,12 @@ public class DocumentosControlador {
 
     private final RegistroDeDocumentos registro;
     private final VinculosDeDocumentos vinculos;
+    private final ExecucaoDeDocumentos execucao;
 
-    public DocumentosControlador(RegistroDeDocumentos registro, VinculosDeDocumentos vinculos) {
+    public DocumentosControlador(RegistroDeDocumentos registro, VinculosDeDocumentos vinculos, ExecucaoDeDocumentos execucao) {
         this.registro = registro;
         this.vinculos = vinculos;
+        this.execucao = execucao;
     }
 
     /** Tipos, contrato e parâmetros — a galeria "Novo modelo para…" do designer. */
@@ -138,6 +142,25 @@ public class DocumentosControlador {
         }
         vinculos.substituir(registrado.tipo(), pedidos, IdentidadeAtual.ator());
         return tipo(tipo);
+    }
+
+    public record ExecutarRequest(String modelo, Map<String, Object> parametros) {}
+
+    /**
+     * Executa o documento (ADR-028 §6): dados da fonte, parâmetros em camadas,
+     * render da published do tenant e auditoria. PDF inline.
+     */
+    @PostMapping("/documentos/{tipo}/pdf")
+    public ResponseEntity<byte[]> pdf(@PathVariable String tipo, @RequestBody(required = false) ExecutarRequest request) {
+        ExecutarRequest r = request == null ? new ExecutarRequest(null, Map.of()) : request;
+        var resultado = execucao.executar(tipo, r.modelo() == null || r.modelo().isBlank() ? null : r.modelo(), r.parametros());
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.inline().filename(tipo + ".pdf").build().toString())
+                .header("X-ReportLenz-Modelo", resultado.codename())
+                .header("X-ReportLenz-Versao", String.valueOf(resultado.versao()))
+                .body(resultado.pdf());
     }
 
     private static Map<String, Object> representar(VinculosDeDocumentos.VinculoVisto visto) {

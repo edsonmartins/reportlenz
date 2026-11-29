@@ -221,7 +221,7 @@ A aplicação de teste `exemplos/host-spring` prova a convivência no CI.
 | Propriedade | Padrão | |
 |---|---|---|
 | `reportlenz.api.prefixo` | `/reportlenz` | rotas do ReportLenz (o render-service standalone usa `""`) |
-| `reportlenz.seguranca.modo` | `keycloak` | `keycloak` (JWT + papéis do ADR-017), `aplicacao` (a aplicação protege e concede `reportlenz-*`) ou `desligada` (dev) |
+| `reportlenz.seguranca.modo` | `keycloak` | `keycloak` (JWT + papéis do ADR-017), `aplicacao` (a aplicação autentica e concede `reportlenz-*`; o ReportLenz confere a mesma matriz de papéis, 401/403) ou `desligada` (dev) |
 | `reportlenz.seguranca.issuer` / `jwk-set-uri` / `client-id` | — / — / `reportlenz` | realm Keycloak |
 | `reportlenz.registro.habilitado` | `true` | registro de templates no `DataSource` da aplicação |
 | `reportlenz.batch.habilitado` | `true` | lotes (exige Redis e o registro; sem Redis o boot falha dizendo o que fazer) |
@@ -367,8 +367,9 @@ Papéis (realm roles ou client roles de `REPORTLENZ_OIDC_CLIENT_ID`):
 
 | Papel | Endpoints |
 |---|---|
-| `reportlenz-designer` | `POST /render/preview`, `/assist/**`, `/publish/verificar`, `POST /templates/{c}/versoes`, `GET /templates/**` |
-| `reportlenz-publicador` | `POST /templates/{c}/versoes/{v}/publicar` e `/deprecar`, `GET /templates/**` |
+| `reportlenz-designer` | `POST /render/preview`, `/assist/**`, `/publish/verificar`, `POST /templates/{c}/versoes`, `GET /templates/**`, `GET /documentos/tipos`, `GET /documentos/{tipo}` |
+| `reportlenz-publicador` | `POST /templates/{c}/versoes/{v}/publicar` e `/deprecar`, `GET /templates/**`, `GET /documentos/{tipo}`, `PUT /documentos/{tipo}/vinculos` |
+| `reportlenz-impressor` | `GET /documentos/{tipo}`, `GET /documentos/{tipo}/parametros/{nome}/opcoes`, `POST /documentos/{tipo}/pdf` (ADR-028) |
 | `reportlenz-batch` | `POST /render/batch`, `GET /render/batch/{id}` |
 
 ---

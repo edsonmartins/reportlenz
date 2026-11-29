@@ -16,10 +16,10 @@
 - [x] 2.4 `GET /documentos/{tipo}` (impressor): parâmetros, modelos, padrão, constantes, validade
 
 ## 3. Execução
-- [ ] 3.1 Resolução em camadas no servidor (padrão, constante, cliente, constante fixa) + validação
+- [x] 3.1 Resolução em camadas no servidor (padrão, constante, cliente, constante fixa) + validação
       (422 `PARAMETROS_INVALIDOS`)
-- [ ] 3.2 `POST /documentos/{tipo}/pdf`: montar → payload + apresentação → render da published do tenant
-- [ ] 3.3 Papel `reportlenz-impressor` (keycloak e aplicação); auditoria `report_document_print`
+- [x] 3.2 `POST /documentos/{tipo}/pdf`: montar → payload + apresentação → render da published do tenant
+- [x] 3.3 Papel `reportlenz-impressor` (keycloak e aplicação); auditoria `report_document_print`
 
 ## 4. Core e designer
 - [ ] 4.1 jrxml-core: `inputSchema` → `DataContract` (inverso da RFC-002), com round-trip

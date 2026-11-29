@@ -151,27 +151,11 @@ public class ConfiguracaoDeSeguranca {
                                 .requestMatchers("/actuator", "/actuator/**").denyAll()
                                 .requestMatchers("/error").permitAll();
                     }
-                    a
-                            // Designer: preview, IA, verificação de gates e draft.
-                            .requestMatchers(HttpMethod.POST, p + "/render/preview").hasAuthority(DESIGNER)
-                            .requestMatchers(HttpMethod.POST, p + "/assist/**").hasAuthority(DESIGNER)
-                            .requestMatchers(HttpMethod.POST, p + "/publish/verificar").hasAuthority(DESIGNER)
-                            .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes").hasAuthority(DESIGNER)
-                            // Tipos de documento para "Novo modelo para…" (ADR-028).
-                            .requestMatchers(HttpMethod.GET, p + "/documentos/tipos").hasAuthority(DESIGNER)
-                            // Impressor: lista de valores de parâmetro (ADR-028 §3).
-                            .requestMatchers(HttpMethod.GET, p + "/documentos/*/parametros/*/opcoes").hasAuthority(IMPRESSOR)
-                            .requestMatchers(HttpMethod.GET, p + "/documentos/*").hasAnyAuthority(IMPRESSOR, PUBLICADOR, DESIGNER)
-                            // Publicador: vínculos tipo → modelos (ADR-028 §2).
-                            .requestMatchers(HttpMethod.PUT, p + "/documentos/*/vinculos").hasAuthority(PUBLICADOR)
-                            // Publicador: muda o status de versões (published é imutável).
-                            .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/publicar").hasAuthority(PUBLICADOR)
-                            .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/deprecar").hasAuthority(PUBLICADOR)
-                            .requestMatchers(HttpMethod.GET, p + "/templates/**").hasAnyAuthority(DESIGNER, PUBLICADOR)
-                            // Backend de domínio (service account): lotes.
-                            .requestMatchers(HttpMethod.POST, p + "/render/batch").hasAuthority(BATCH)
-                            .requestMatchers(HttpMethod.GET, p + "/render/batch/*").hasAuthority(BATCH)
-                            .anyRequest().denyAll();
+                    // Matriz única (MatrizDePapeis), a mesma do modo "aplicacao".
+                    for (MatrizDePapeis.Regra r : MatrizDePapeis.regras()) {
+                        a.requestMatchers(r.metodo(), p + r.padrao()).hasAnyAuthority(r.papeis().toArray(String[]::new));
+                    }
+                    a.anyRequest().denyAll();
                 })
                 .oauth2ResourceServer(o -> o.jwt(j -> j
                         .decoder(token -> decodificador.getObject().decoder().decode(token))

@@ -18,11 +18,12 @@ public interface FonteDeDocumento {
     TipoDeDocumento tipo();
 
     /**
-     * O payload do documento (RFC-002), montado com os parâmetros de SELEÇÃO
-     * já validados. Os parâmetros de apresentação não chegam aqui: o
-     * ReportLenz os junta ao payload depois.
+     * Os dados do documento (RFC-002), montados com os parâmetros de SELEÇÃO
+     * já validados: um record do contrato ou um {@code Map}. O ReportLenz os
+     * converte para JSON (datas ISO, decimais exatos), junta os parâmetros de
+     * apresentação e valida contra o contrato do modelo antes do render.
      */
-    Map<String, Object> montar(ParametrosDoDocumento selecao);
+    Object montar(ParametrosDoDocumento selecao);
 
     /**
      * Validação cruzada (ex.: início ≤ fim), sobre TODOS os parâmetros, depois
