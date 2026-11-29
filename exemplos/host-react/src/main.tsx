@@ -5,6 +5,9 @@
  * - Designer A: modo CONTROLADO (a aplicação guarda o JRXML);
  * - Designer B: modo REGISTRO (abre um template publicado por codename);
  * - Preview: o template publicado com dados da aplicação.
+ * - Imprimir: o botão de documento por tipo (ADR-028). O render-service
+ *   standalone não registra tipos (eles vêm da aplicação), então aqui ele
+ *   exercita o pacote, o CORS e o caminho "documento indisponível".
  *
  * O render-service fica em OUTRA origem (VITE_REPORTLENZ_API, default
  * http://localhost:8080) → exercita CORS. O token vem da "sessão" da
@@ -12,7 +15,7 @@
  */
 import '@mantine/core/styles.css';
 import { Badge, Group, MantineProvider, Text, Title } from '@mantine/core';
-import { ReportLenzDesigner, ReportLenzPreview } from '@archbase/reportlenz-designer-react';
+import { ReportLenzDesigner, ReportLenzImprimir, ReportLenzPreview } from '@archbase/reportlenz-designer-react';
 import { REFERENCIA_FATURA, serializeJrxml } from '@archbase/reportlenz-jrxml-core';
 import { StrictMode, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -36,6 +39,7 @@ function Hospedeiro() {
       <Group>
         <Title order={4}>Aplicação hospedeira de teste</Title>
         <Badge data-testid="mudancas-a">{mudancas} mudança(s) no designer A</Badge>
+        <ReportLenzImprimir apiBaseUrl={API} getAccessToken={token} tipo="demo.sem-tipo" rotulo="Imprimir pedido" />
         <Text size="xs" data-testid="eventos">
           {eventos.join(' · ')}
         </Text>

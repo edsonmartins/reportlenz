@@ -56,6 +56,8 @@ public class ConfiguracaoDeSeguranca {
     public static final String DESIGNER = "reportlenz-designer";
     public static final String PUBLICADOR = "reportlenz-publicador";
     public static final String BATCH = "reportlenz-batch";
+    /** Imprime documentos por tipo (ADR-028 §6). */
+    public static final String IMPRESSOR = "reportlenz-impressor";
 
     /** Nome do bean da cadeia do ReportLenz (a cadeia de reserva da aplicação o ignora). */
     public static final String NOME_DA_CADEIA = "reportLenzSecurityFilterChain";
@@ -149,20 +151,11 @@ public class ConfiguracaoDeSeguranca {
                                 .requestMatchers("/actuator", "/actuator/**").denyAll()
                                 .requestMatchers("/error").permitAll();
                     }
-                    a
-                            // Designer: preview, IA, verificação de gates e draft.
-                            .requestMatchers(HttpMethod.POST, p + "/render/preview").hasAuthority(DESIGNER)
-                            .requestMatchers(HttpMethod.POST, p + "/assist/**").hasAuthority(DESIGNER)
-                            .requestMatchers(HttpMethod.POST, p + "/publish/verificar").hasAuthority(DESIGNER)
-                            .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes").hasAuthority(DESIGNER)
-                            // Publicador: muda o status de versões (published é imutável).
-                            .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/publicar").hasAuthority(PUBLICADOR)
-                            .requestMatchers(HttpMethod.POST, p + "/templates/*/versoes/*/deprecar").hasAuthority(PUBLICADOR)
-                            .requestMatchers(HttpMethod.GET, p + "/templates/**").hasAnyAuthority(DESIGNER, PUBLICADOR)
-                            // Backend de domínio (service account): lotes.
-                            .requestMatchers(HttpMethod.POST, p + "/render/batch").hasAuthority(BATCH)
-                            .requestMatchers(HttpMethod.GET, p + "/render/batch/*").hasAuthority(BATCH)
-                            .anyRequest().denyAll();
+                    // Matriz única (MatrizDePapeis), a mesma do modo "aplicacao".
+                    for (MatrizDePapeis.Regra r : MatrizDePapeis.regras()) {
+                        a.requestMatchers(r.metodo(), p + r.padrao()).hasAnyAuthority(r.papeis().toArray(String[]::new));
+                    }
+                    a.anyRequest().denyAll();
                 })
                 .oauth2ResourceServer(o -> o.jwt(j -> j
                         .decoder(token -> decodificador.getObject().decoder().decode(token))

@@ -20,6 +20,7 @@ export default defineConfig({
       '/assist': 'http://localhost:8087',
       '/publish': 'http://localhost:8087',
       '/templates': 'http://localhost:8087',
+      '/documentos': 'http://localhost:8087',
     },
   },
 });

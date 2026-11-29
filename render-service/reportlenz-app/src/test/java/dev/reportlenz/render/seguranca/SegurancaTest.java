@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -86,6 +87,7 @@ class SegurancaTest {
     void tokens() {
         when(decoder.decode(anyString())).thenThrow(new BadJwtException("token inválido"));
         registrar("ana", jwt("ana", List.of(ConfiguracaoDeSeguranca.DESIGNER), Map.of()));
+        registrar("imp", jwt("imp", List.of(ConfiguracaoDeSeguranca.IMPRESSOR), Map.of()));
         registrar("bia", jwt("bia", List.of(ConfiguracaoDeSeguranca.DESIGNER, ConfiguracaoDeSeguranca.PUBLICADOR), Map.of()));
         // Service account: papel como CLIENT role (resource_access.reportlenz.roles).
         registrar("erp", jwt("service-account-erp", List.of(),
@@ -183,6 +185,24 @@ class SegurancaTest {
         mvc.perform(comToken(get("/templates/x"), "erp")).andExpect(status().isForbidden());
         mvc.perform(comToken(post("/render/preview"), "erp").contentType(MediaType.APPLICATION_JSON)
                 .content(corpoPreview())).andExpect(status().isForbidden());
+    }
+
+    /** ADR-028 §6: a galeria "Novo modelo para…" é do designer. */
+    @Test
+    void tiposDeDocumentoSoParaODesigner() throws Exception {
+        mvc.perform(get("/documentos/tipos")).andExpect(status().isUnauthorized());
+        mvc.perform(comToken(get("/documentos/tipos"), "ana")).andExpect(status().isOk());
+        mvc.perform(comToken(get("/documentos/tipos"), "erp")).andExpect(status().isForbidden());
+        // Lista de valores é do impressor (o designer sozinho não imprime).
+        mvc.perform(comToken(get("/documentos/x/parametros/y/opcoes"), "ana")).andExpect(status().isForbidden());
+        mvc.perform(comToken(get("/documentos/x/parametros/y/opcoes"), "imp")).andExpect(status().isNotFound());
+        // Tipo com modelos: impressor, publicador e designer leem; vínculos só o publicador grava.
+        mvc.perform(comToken(get("/documentos/x"), "imp")).andExpect(status().isNotFound());
+        mvc.perform(comToken(get("/documentos/x"), "erp")).andExpect(status().isForbidden());
+        mvc.perform(comToken(put("/documentos/x/vinculos"), "ana").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"modelos\":[]}")).andExpect(status().isForbidden());
+        mvc.perform(comToken(put("/documentos/x/vinculos"), "bia").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"modelos\":[]}")).andExpect(status().isNotFound());
     }
 
     @Test

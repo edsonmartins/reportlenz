@@ -37,9 +37,13 @@ public class TemplatesControlador {
     private final VerificadorDeGates verificador;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public TemplatesControlador(RepositorioDeTemplates repositorio, VerificadorDeGates verificador) {
+    private final dev.reportlenz.render.documentos.VinculosDeDocumentos vinculos;
+
+    public TemplatesControlador(RepositorioDeTemplates repositorio, VerificadorDeGates verificador,
+            org.springframework.beans.factory.ObjectProvider<dev.reportlenz.render.documentos.VinculosDeDocumentos> vinculos) {
         this.repositorio = repositorio;
         this.verificador = verificador;
+        this.vinculos = vinculos.getIfAvailable();
     }
 
     /** `actor` é IGNORADO (ADR-017 §3): o ator é sempre a identidade do token. */
@@ -87,6 +91,14 @@ public class TemplatesControlador {
                     "codigo", "PUBLISH_BLOQUEADO",
                     "mensagem", "gates de governança reprovaram — publish bloqueado",
                     "gates", gates.gates()));
+        }
+        // ADR-028 §2: a nova versão precisa servir aos tipos aos quais o codename está vinculado.
+        if (vinculos != null) {
+            var problemas = vinculos.problemasNoPublish(versao);
+            if (!problemas.isEmpty()) {
+                return ResponseEntity.unprocessableEntity().body(new TratadorDeErros.ErroComProblemasResponse(
+                        "VINCULO_INCOMPATIVEL", "a versão não serve aos tipos de documento vinculados", problemas));
+            }
         }
         repositorio.publicar(versao, IdentidadeAtual.ator());
         return ResponseEntity.ok(Map.of("status", "published", "version", version));

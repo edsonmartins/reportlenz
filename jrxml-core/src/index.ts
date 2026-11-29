@@ -36,6 +36,8 @@ export { extractContract } from './extract/extractContract.js';
 // inputSchema (RFC-002 §2-§3) — tarefas phase-1/3.1-3.2.
 export { buildInputSchema } from './contract/buildInputSchema.js';
 export type { BuildInputSchemaOptions, JsonSchema } from './contract/buildInputSchema.js';
+export { contractFromInputSchema } from './contract/contractFromInputSchema.js';
+export type { ContractFromInputSchemaOptions } from './contract/contractFromInputSchema.js';
 
 // Codegen (RFC-002 §4) — tarefa phase-1/3.3.
 export { genTypeScriptTypes } from './contract/genTypeScriptTypes.js';

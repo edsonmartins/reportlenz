@@ -123,6 +123,11 @@ headless   contrato   React      pro         governança
       (`paraOFill()`), porque subreports preenchem em threads do pool do engine. Nunca leia o tenant
       de ThreadLocal dentro do fill.
     - Componente: `getHeaders` (ex.: `X-TENANT-ID`).
+  - `documentos-por-tipo` (ADR-028): `FonteDeDocumento` + `TipoDeDocumento` (parâmetros de
+    seleção e apresentação), vínculo tipo → modelos por tenant, execução em `POST /documentos/{tipo}/pdf`.
+    - Os dados vêm SÓ de `montar`; o cliente manda parâmetros, nunca dados.
+    - Matriz de papéis única em `MatrizDePapeis` (keycloak e `aplicacao`): rota nova entra lá.
+    - Componente `<ReportLenzImprimir>`: `parametros` travados, `valoresIniciais` sugeridos, `onAntesDeExecutar`.
   - Publicação (`release.yml`, tag `v*`):
     - **npm:** escopo `@archbase` (`@archbase/reportlenz-*`), no processo do archbase-react.
     - **Maven Central:** `br.com.archbase` (namespace do Archbase; os pacotes Java seguem `dev.reportlenz.*`), no processo do archflow (perfil `maven-central`, POM achatado,

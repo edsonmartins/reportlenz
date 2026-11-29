@@ -70,6 +70,19 @@ test.describe('pacotes publicados numa aplicação hospedeira', () => {
     await expect(b.getByRole('button', { name: 'desfazer' })).toBeDisabled();
   });
 
+  test('o botão de imprimir do pacote fala com o serviço e trata o tipo indisponível', async ({ page }) => {
+    const chamadas: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/documentos/')) chamadas.push(r.headers()['authorization'] ?? 'sem-token');
+    });
+    await page.goto(HOST);
+    await page.getByTestId('imprimir').click();
+    // O standalone não registra tipos (eles vêm da aplicação, ADR-028): 404 TIPO_INEXISTENTE vira mensagem.
+    await expect(page.getByTestId('erro-de-impressao')).toHaveText('Este documento não está disponível.');
+    expect(chamadas.length).toBeGreaterThan(0);
+    expect(chamadas.every((h) => h.startsWith('Bearer '))).toBe(true);
+  });
+
   test('render real pelo designer embutido e Salvar no registro com evento para a aplicação', async ({ page }) => {
     await page.goto(HOST);
     const a = page.getByTestId('host-a');

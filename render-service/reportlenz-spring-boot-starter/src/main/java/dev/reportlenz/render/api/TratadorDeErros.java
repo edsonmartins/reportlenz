@@ -52,6 +52,53 @@ public class TratadorDeErros {
                 .body(new ErroResponse("VERSAO_IMUTAVEL", e.getMessage()));
     }
 
+    /** Registro inexistente ou fora do alcance do usuário (ADR-028 §1) — sem distinguir os dois. */
+    @ExceptionHandler(dev.reportlenz.render.documentos.DocumentoNaoEncontrado.class)
+    public ResponseEntity<ErroResponse> documentoNaoEncontrado(dev.reportlenz.render.documentos.DocumentoNaoEncontrado e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ErroResponse("DOCUMENTO_NAO_ENCONTRADO", "documento não encontrado"));
+    }
+
+    /** Corpo de erro com a lista de problemas (vínculos, ADR-028 §2). */
+    public record ErroComProblemasResponse(String codigo, String mensagem, java.util.List<String> problemas) {}
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.VinculosDeDocumentos.VinculosInvalidos.class)
+    public ResponseEntity<ErroComProblemasResponse> vinculosInvalidos(dev.reportlenz.render.documentos.VinculosDeDocumentos.VinculosInvalidos e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(new ErroComProblemasResponse("VINCULOS_INVALIDOS", "vínculos recusados", e.problemas()));
+    }
+
+    /** Corpo do 422 de parâmetros (ADR-028 §3): uma violação por parâmetro. */
+    public record ErroDeParametrosResponse(String codigo, String mensagem,
+            java.util.List<dev.reportlenz.render.documentos.Violacao> violacoes) {}
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ParametrosInvalidos.class)
+    public ResponseEntity<ErroDeParametrosResponse> parametrosInvalidos(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ParametrosInvalidos e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                .body(new ErroDeParametrosResponse("PARAMETROS_INVALIDOS", "parâmetros inválidos", e.violacoes()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.TipoInexistente.class)
+    public ResponseEntity<ErroResponse> tipoInexistente(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.TipoInexistente e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErroResponse("TIPO_INEXISTENTE", e.getMessage()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ModeloNaoVinculado.class)
+    public ResponseEntity<ErroResponse> modeloNaoVinculado(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.ModeloNaoVinculado e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ErroResponse("MODELO_NAO_VINCULADO", e.getMessage()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.SemModelo.class)
+    public ResponseEntity<ErroResponse> semModelo(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.SemModelo e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErroResponse("SEM_MODELO", e.getMessage()));
+    }
+
+    @ExceptionHandler(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.VinculoIncompativel.class)
+    public ResponseEntity<ErroComProblemasResponse> vinculoIncompativel(dev.reportlenz.render.documentos.ExecucaoDeDocumentos.VinculoIncompativel e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErroComProblemasResponse("VINCULO_INCOMPATIVEL", "o modelo vinculado não serve ao tipo", e.problemas()));
+    }
+
     /** Requisição sem tenant resolvível (ADR-027). */
     @ExceptionHandler(dev.reportlenz.render.tenant.TenantAusente.class)
     public ResponseEntity<ErroResponse> tenantAusente(dev.reportlenz.render.tenant.TenantAusente e) {
