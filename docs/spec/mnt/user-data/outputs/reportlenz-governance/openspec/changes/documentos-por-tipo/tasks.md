@@ -26,10 +26,10 @@
 - [x] 4.2 Designer: galeria "Novo modelo para…" por tipo
 
 ## 5. Componente `<ReportLenzImprimir>`
-- [ ] 5.1 Menu de modelos e formulário gerado do schema (só o que falta ou `solicitar`; fixas como informação);
+- [x] 5.1 Menu de modelos e formulário gerado do schema (só o que falta ou `solicitar`; fixas como informação);
       `parametros` travados × `valoresIniciais` sugeridos; grupos e ordem; select com busca na lista de valores
-- [ ] 5.2 `onAntesDeExecutar` (executar/cancelar/erro) e `onExecutado`
-- [ ] 5.3 Modal com PDF, imprimir e baixar; 422 nos campos, 404, 401
+- [x] 5.2 `onAntesDeExecutar` (executar/cancelar/erro) e `onExecutado`
+- [x] 5.3 Modal com PDF, imprimir e baixar; 422 nos campos, 404, 401
 
 ## 6. Validação
 - [ ] 6.1 Testes Spring dos cenários (incl. constante fixa, campo de dado recusado, 404, tenant)

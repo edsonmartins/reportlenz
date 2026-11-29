@@ -91,6 +91,38 @@ import { ReportLenzPreview } from '@archbase/reportlenz-designer-react';
 />
 ```
 
+## `<ReportLenzImprimir>`
+
+Imprime um documento a partir da tela da aplicação (ADR-028). A tela diz qual documento (`tipo`, registrado
+no backend com `FonteDeDocumento`) e passa o que já sabe. Os dados nunca saem do navegador: o backend os
+monta.
+
+```tsx
+import { ReportLenzImprimir } from '@archbase/reportlenz-designer-react';
+
+<ReportLenzImprimir
+  apiBaseUrl="/api/v1/reportlenz"
+  getAccessToken={() => auth.token()}
+  getHeaders={() => ({ 'X-TENANT-ID': sessao.tenantId })}
+  tipo="vendas.pedidos-por-periodo"
+  parametros={{ estabelecimentoId }}                              // travados: não aparecem como campo
+  valoresIniciais={{ inicio: filtro.inicio, fim: filtro.fim }}    // sugeridos: o usuário pode trocar
+  onAntesDeExecutar={async (ctx) =>
+    ctx.parametros.fim > hoje ? ctx.cancelar('Período no futuro') : ctx.executar(ctx.parametros)}
+  onExecutado={({ modelo, versao }) => console.log('impresso', modelo, versao)}
+/>
+```
+
+- **Modelos:** com mais de um modelo vinculado, o botão abre o menu, com o padrão primeiro. `modelo` fixa um.
+- **Formulário:** pergunta só o que falta, o que a tela sugeriu e o que o tipo marca como `solicitar`.
+  - Segue os grupos e a ordem do tipo.
+  - A lista de valores busca no serviço, levando os parâmetros já informados.
+  - Uma constante fixa do modelo aparece só como informação.
+- **`onAntesDeExecutar(ctx)`:** roda antes de pedir o PDF. Pode abrir a sua própria UI, conferir ou
+  completar os parâmetros. Devolve `ctx.executar(parametros)` ou `ctx.cancelar(motivo)`.
+- **Saída:** modal com o PDF, *Imprimir* e *Baixar*.
+- **Erros:** 422 aparece junto ao campo, 404 vira "documento não encontrado", e 401 chama `onNaoAutorizado`.
+
 ### Backend multi-tenant
 
 `getHeaders` devolve cabeçalhos extras, pedidos a cada chamada. O caso típico é o tenant num backend com o
