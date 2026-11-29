@@ -9,32 +9,10 @@ import type { ReportTemplate } from '@archbase/reportlenz-jrxml-core';
 import { REFERENCE_TEMPLATES } from '@archbase/reportlenz-jrxml-core';
 import { useInstancia } from '../instancia';
 import { useDocumentoStore } from '../store/documentoStore';
+import { criarTemplateEmBranco } from './emBranco';
+import { SecaoDeTiposDeDocumento } from './SecaoDeTiposDeDocumento';
 
-/** Template em branco: A4 com uma banda detail vazia e contrato vazio. */
-export function criarTemplateEmBranco(): ReportTemplate {
-  return {
-    name: 'novo_relatorio',
-    pageFormat: {
-      pageWidth: 595,
-      pageHeight: 842,
-      orientation: 'Portrait',
-      leftMargin: 20,
-      rightMargin: 20,
-      topMargin: 30,
-      bottomMargin: 30,
-      columnCount: 1,
-      columnWidth: 555,
-      columnSpacing: 0,
-    },
-    properties: {},
-    styles: [],
-    dataContract: { fields: [], parameters: [], variables: [] },
-    bands: {
-      detail: [{ height: 100, splitType: 'Stretch', elements: [] }],
-      groups: [],
-    },
-  };
-}
+export { criarTemplateEmBranco };
 
 type Familia = 'Comece por aqui' | 'Fiscais e cobrança' | 'Operação' | 'Gerenciais' | 'Etiquetas e crachás' | 'Cartas e documentos';
 
@@ -214,6 +192,7 @@ export function Galeria() {
         Comece por um modelo pt-BR — todos contract-first (o relatório declara os campos que espera; os dados
         chegam prontos, sem query embutida).
       </Text>
+      <SecaoDeTiposDeDocumento />
       {FAMILIAS.map((familia) => (
         <Stack key={familia} gap={6} mt="xs">
           <Text size="xs" fw={700} tt="uppercase" c="dimmed">

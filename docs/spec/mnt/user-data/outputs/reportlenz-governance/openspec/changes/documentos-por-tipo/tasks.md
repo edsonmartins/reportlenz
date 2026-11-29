@@ -22,8 +22,8 @@
 - [x] 3.3 Papel `reportlenz-impressor` (keycloak e aplicação); auditoria `report_document_print`
 
 ## 4. Core e designer
-- [ ] 4.1 jrxml-core: `inputSchema` → `DataContract` (inverso da RFC-002), com round-trip
-- [ ] 4.2 Designer: galeria "Novo modelo para…" por tipo
+- [x] 4.1 jrxml-core: `inputSchema` → `DataContract` (inverso da RFC-002), com round-trip
+- [x] 4.2 Designer: galeria "Novo modelo para…" por tipo
 
 ## 5. Componente `<ReportLenzImprimir>`
 - [ ] 5.1 Menu de modelos e formulário gerado do schema (só o que falta ou `solicitar`; fixas como informação);
