@@ -13,7 +13,14 @@ import dev.reportlenz.render.pipeline.ErroDeRender;
  * - 500: falha de fill/export — erro do serviço;
  * - 422 (payload × inputSchema) chega com as tarefas 4.x.
  */
-/** Escopado aos controllers do ReportLenz (ADR-026): não captura erros da aplicação hospedeira. */
+/**
+ * Escopado aos controllers do ReportLenz (ADR-026): não captura erros da aplicação hospedeira.
+ *
+ * <p>Precedência máxima (0.2.1): embarcado, a aplicação costuma ter um advice global para {@code Exception}, que venceria este
+ * e transformaria 404/409/422 do ReportLenz em 500. Como este é escopado aos controllers do ReportLenz, ir primeiro não
+ * afeta as rotas da aplicação.
+ */
+@org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(basePackageClasses = TratadorDeErros.class)
 public class TratadorDeErros {
 

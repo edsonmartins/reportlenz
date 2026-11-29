@@ -69,6 +69,10 @@ class ExecucaoDeDocumentosTest {
                     if (id.equals("OCULTO")) {
                         throw new DocumentoNaoEncontrado("pedido " + id);
                     }
+                    if (id.equals("SEM_VALORES")) {
+                        // Campos nulos do record (o pedido ainda sem preço): viram campo ausente (0.2.1).
+                        return new Pedido(id, null, List.of(new Item("Arroz 5 kg", null)), null);
+                    }
                     return new Pedido(id, LocalDate.of(2026, 11, 28),
                             List.of(new Item("Arroz 5 kg", new BigDecimal("2.000"))), new BigDecimal("10.50"));
                 }
@@ -186,6 +190,12 @@ class ExecucaoDeDocumentosTest {
                 .andExpect(header().string("X-ReportLenz-Versao", "1"));
         String t = texto(Map.of("id", "P1", "observacao", "entregar cedo"));
         assertThat(t).contains("Pedido P1").contains("28/11/2026").contains("Total 10.50").contains("Obs entregar cedo");
+    }
+
+    @Test
+    void camposNulosDaFonteSaoAusentesNoPayload() throws Exception {
+        // Sem 422: o total nulo virou campo ausente e o template o recebe como nulo.
+        assertThat(texto(Map.of("id", "SEM_VALORES"))).contains("Pedido SEM_VALORES");
     }
 
     @Test
