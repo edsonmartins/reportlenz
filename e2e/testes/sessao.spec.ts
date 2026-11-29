@@ -6,7 +6,7 @@ test.describe('sessão', () => {
   test('anônimo vê "Entrar" e a SPA não chama a API', async ({ page }) => {
     const chamadasDeApi: string[] = [];
     page.on('request', (r) => {
-      if (/\/(render|assist|publish|templates)(\/|$)/.test(new URL(r.url()).pathname)) chamadasDeApi.push(r.url());
+      if (/\/(render|assist|publish|templates|documentos)(\/|$)/.test(new URL(r.url()).pathname)) chamadasDeApi.push(r.url());
     });
     await page.goto('/');
     await expect(page.getByTestId('sessao-entrar')).toBeVisible();
