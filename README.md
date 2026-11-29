@@ -216,6 +216,14 @@ No front, o componente React aponta para o próprio backend:
 - Se a aplicação não tem cadeia de segurança própria, o starter registra uma equivalente à padrão do
   Spring Boot, porque a nossa desligaria a padrão.
 
+**O que a aplicação precisa fazer.**
+- **Advice global de erros:** o tratador do ReportLenz tem `@Order(HIGHEST_PRECEDENCE)` e só age nos controllers dele.
+  Se a aplicação tem um `@ControllerAdvice` global também com `HIGHEST_PRECEDENCE`, o empate é decidido pela ordem de
+  registro, e o 404/409/422 do ReportLenz pode sair como 500. Ponha o da aplicação em `HIGHEST_PRECEDENCE + 1`. Para as
+  rotas da aplicação nada muda.
+- **Modo `aplicacao`:** a aplicação concede as authorities `reportlenz-designer`, `reportlenz-publicador` e
+  `reportlenz-impressor`. Sem elas, o ReportLenz responde 403.
+
 A aplicação de teste `exemplos/host-spring` prova a convivência no CI.
 
 | Propriedade | Padrão | |
