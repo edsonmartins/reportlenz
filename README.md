@@ -1,4 +1,6 @@
-# ReportLenz
+<h1 align="center">
+  <img src="docs/imagens/logo.png" alt="ReportLenz" width="420">
+</h1>
 
 Designer web de relatórios **JRXML 7 contract-first**, com render real pela **JasperReports Library
 7.0.7**. Os dados chegam por **Push**: um contrato declarativo (`inputSchema`) recebe payloads já
@@ -14,8 +16,9 @@ filtrados pelo backend de domínio, e nunca há SQL embutido no relatório (LGPD
 - **Governança:** publicação com 8 gates (G1–G8), entre eles o dialeto 7, o anti-SQL, a segurança de
   expressões e os subreports. Os templates são versionados e auditados.
 - **14 modelos prontos em pt-BR**, de fatura e DANFE a crachá e contrato.
-- **Embutível nas suas aplicações:** componente React no npm (`@archbase/reportlenz-designer-react`) e
-  starter Spring Boot no Maven Central (`br.com.archbase:reportlenz-spring-boot-starter`).
+- **Embutível nas suas aplicações:** três componentes React no npm (`<ReportLenzDesigner>`, `<ReportLenzPreview>`
+  e `<ReportLenzImprimir>`) e o starter Spring Boot no Maven Central, com o motor de render e os documentos por
+  tipo, que a tela imprime passando só os parâmetros.
 
 ## Telas
 
@@ -67,12 +70,22 @@ npm install @archbase/reportlenz-designer-react @archbase/reportlenz-jrxml-core 
 <dependency>
   <groupId>br.com.archbase</groupId>
   <artifactId>reportlenz-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.1</version>
 </dependency>
 ```
 
-O detalhamento está em [Pacotes npm](#pacotes-npm-designer-embutível-adr-025) e em
-[Backend Java embarcável](#backend-java-embarcável-adr-026). As imagens desta página são geradas a
+| Peça | Pacote | Para quê |
+|---|---|---|
+| `<ReportLenzDesigner>` | `@archbase/reportlenz-designer-react` | o editor inteiro (galeria, canvas, contrato, preview, publicação) dentro da sua tela |
+| `<ReportLenzPreview>` | `@archbase/reportlenz-designer-react` | só o preview de um template publicado, com zoom e paginação |
+| `<ReportLenzImprimir>` | `@archbase/reportlenz-designer-react` | botão de imprimir da tela: escolhe o modelo, pergunta os parâmetros que faltam e mostra o PDF |
+| core TypeScript | `@archbase/reportlenz-jrxml-core` | parser/serializer JRXML 7, contrato e gates, sem React |
+| `MotorReportLenz` | `br.com.archbase:reportlenz-core` | Java puro: JRXML 7 + payload → PDF/PNG |
+| starter | `br.com.archbase:reportlenz-spring-boot-starter` | o motor como bean, o registro de templates, as rotas do designer, os documentos por tipo (`FonteDeDocumento`) e o multi-tenant |
+
+O detalhamento está em [Pacotes npm](#pacotes-npm-designer-embutível-adr-025), em
+[Backend Java embarcável](#backend-java-embarcável-adr-026) e em
+[Documentos por tipo](#documentos-por-tipo-imprimir-da-tela-adr-028). As imagens desta página são geradas a
 partir da aplicação real com `pnpm --dir e2e capturas`.
 
 ## Estrutura do repositório
@@ -158,10 +171,10 @@ homologação não são tocados. O CI roda os dois a cada PR (job `e2e`), com se
 
 ### Pacotes npm: designer embutível (ADR-025)
 
-O editor e o preview são publicados como componentes React:
+O editor, o preview e a impressão são publicados como componentes React:
 
-- **`@archbase/reportlenz-designer-react`:** `<ReportLenzDesigner>` e `<ReportLenzPreview>`. React e Mantine são
-  peers. O README do pacote traz o uso.
+- **`@archbase/reportlenz-designer-react`:** `<ReportLenzDesigner>`, `<ReportLenzPreview>` e `<ReportLenzImprimir>`.
+  React 19 e Mantine 9 são peers. O [README do pacote](jrxml-designer-react/README.md) traz as props de cada um.
 - **`@archbase/reportlenz-jrxml-core`:** modelo, parser/serializer JRXML 7, contrato e gates.
 
 A SPA de homologação é ela mesma uma consumidora do componente (`jrxml-designer-react/src/spa/Spa.tsx`).
@@ -183,13 +196,13 @@ O ReportLenz também roda **dentro do backend Spring Boot 4 da aplicação**:
 | Artefato Maven | Para quê |
 |---|---|
 | `br.com.archbase:reportlenz-core` | Java puro: `MotorReportLenz` renderiza PDF/PNG de JRXML 7 + payload, com G7, contexto restrito e filtro de classes sempre ligados |
-| `br.com.archbase:reportlenz-spring-boot-starter` | Auto-configuração: motor como bean, registro de templates no banco da aplicação, endpoints do designer sob `/reportlenz`, batch e IA |
+| `br.com.archbase:reportlenz-spring-boot-starter` | Auto-configuração: motor como bean, registro de templates no banco da aplicação, endpoints do designer sob `/reportlenz`, documentos por tipo, batch e IA |
 
 ```xml
 <dependency>
   <groupId>br.com.archbase</groupId>
   <artifactId>reportlenz-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.1</version>
 </dependency>
 ```
 
@@ -261,6 +274,71 @@ ProvedorDeTenant provedorDeTenant() {
 - No front: `getHeaders={() => ({ 'X-TENANT-ID': tenant })}`.
 
 A publicação no Maven Central está descrita em [Publicação](#publicação-npm-e-maven-central).
+
+### Documentos por tipo: imprimir da tela (ADR-028)
+
+Com documentos por tipo, a tela imprime o documento dela sem conhecer o template e sem mandar dados:
+
+- a **aplicação** declara o tipo (os parâmetros e o contrato) e monta os dados com as próprias consultas;
+- o **designer** desenha os modelos para o tipo e os vincula a ele, com um padrão;
+- a **tela** usa `<ReportLenzImprimir>` e passa só os parâmetros que já conhece.
+
+**No backend**, o tipo é um bean `FonteDeDocumento`:
+
+```java
+@Component
+class DocumentoDoPedido implements FonteDeDocumento {
+    record Comprovante(@Obrigatorio String numero, String cliente, BigDecimal valor) {}   // o contrato do modelo
+
+    @Override
+    public TipoDeDocumento tipo() {
+        return TipoDeDocumento.de("pedidos.comprovante")
+                .descricao("Comprovante do pedido")
+                .contrato(Comprovante.class)
+                .parametro(Parametro.selecao("id", Long.class).obrigatorio().rotulo("Pedido"))
+                .parametro(Parametro.apresentacao("observacao", String.class).tamanhoMaximo(120).solicitar())
+                .build();
+    }
+
+    @Override
+    public Object montar(ParametrosDoDocumento selecao) {
+        long id = selecao.exigir("id", Long.class);
+        return pedidos.comprovante(id).orElseThrow(() -> new DocumentoNaoEncontrado("pedido " + id));   // 404
+    }
+}
+```
+
+- **Os dois tipos de parâmetro:**
+  - `selecao` diz *quais* dados vão no documento e chega ao `montar`;
+  - `apresentacao` diz *como* mostrá-los e vai ao modelo como parâmetro do JRXML.
+- **Opções de cada parâmetro:** `obrigatorio`, `padrao`, `rotulo`, `grupo`, `tamanhoMaximo`, `opcoes`, e
+  `solicitar`, que sempre pergunta ao usuário.
+- **Validação:** o starter confere os parâmetros (422 por campo) e o objeto montado contra o contrato.
+- **Compatibilidade:** um modelo só pode ser vinculado se cobrir o contrato.
+- **Rotas:**
+
+| Rota | Para quê |
+|---|---|
+| `GET /documentos/tipos` | os tipos registrados (a galeria do designer oferece "Novo modelo para…") |
+| `GET /documentos/{tipo}` | os parâmetros e os modelos vinculados, com o padrão |
+| `GET /documentos/{tipo}/parametros/{nome}/opcoes` | a lista de valores de um parâmetro |
+| `PUT /documentos/{tipo}/vinculos` | vincula os modelos e escolhe o padrão (`reportlenz-publicador`) |
+| `POST /documentos/{tipo}/pdf` | gera o PDF (`reportlenz-impressor`) |
+
+**Na tela:**
+
+```tsx
+<ReportLenzImprimir apiBaseUrl="/reportlenz" getAccessToken={() => auth.token()}
+  tipo="pedidos.comprovante" parametros={{ id: pedido.id }} />
+```
+
+- **Parâmetros:**
+  - `parametros` vão travados, sem campo na tela;
+  - `valoresIniciais` são sugestões que o usuário pode trocar.
+- **Formulário:** pergunta só o que falta.
+- **`onAntesDeExecutar`:** roda antes do PDF, para abrir uma UI própria, conferir os parâmetros ou cancelar.
+
+O exemplo completo está em `exemplos/host-spring` (`DocumentoDoPedido`) e em `exemplos/host-react`.
 
 ### Publicação (npm e Maven Central)
 

@@ -5,7 +5,7 @@
  * `getAccessToken`, o 401 volta ao "Entrar" e o usuário/"Sair" entram como
  * ações extras.
  */
-import { AppShell, Badge, Group, Title } from '@mantine/core';
+import { AppShell, Badge, Group, Image, Title } from '@mantine/core';
 import { UsuarioDaSessao } from '../auth/PortaoDeSessao';
 import { useSessaoStore } from '../auth/authStore';
 import { ReportLenzDesigner, type EventoPublicado } from '../index';
@@ -26,6 +26,7 @@ export function Spa() {
     <AppShell header={{ height: 48 }} padding={0}>
       <AppShell.Header>
         <Group h="100%" px="md" gap="xs">
+          <Image src={`${import.meta.env.BASE_URL}icone.png`} alt="" w={28} h={28} />
           <Title order={4}>ReportLenz</Title>
           <Badge variant="light">designer</Badge>
         </Group>

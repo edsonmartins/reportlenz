@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/edsonmartins/reportlenz/main/docs/imagens/icone.png" alt="ReportLenz" width="72" align="right">
+
 # @archbase/reportlenz-jrxml-core
 
 Núcleo headless do ReportLenz (RFC-001): modelo de domínio do relatório, parser (JRXML 7 → modelo),
