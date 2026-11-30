@@ -2,7 +2,7 @@
  * Portão da sessão (ADR-017 §6): sem sessão no modo autenticado, mostra
  * "Entrar" e NÃO monta o designer (nenhuma chamada à API sem token).
  */
-import { Alert, Button, Center, Loader, Stack, Text, Title } from '@mantine/core';
+import { Alert, Button, Center, Image, Loader, Stack, Text, Title } from '@mantine/core';
 import { useEffect, type ReactNode } from 'react';
 import { useSessaoStore } from './authStore';
 
@@ -31,7 +31,8 @@ export function PortaoDeSessao({ children }: { children: ReactNode }) {
   return (
     <Center h="100vh">
       <Stack align="center" gap="sm" maw={420}>
-        <Title order={3}>ReportLenz — Designer</Title>
+        <Image src={`${import.meta.env.BASE_URL}logo.png`} alt="ReportLenz" w={280} />
+        <Title order={3}>Designer</Title>
         <Text size="sm" c="dimmed" ta="center">
           Entre com sua conta corporativa para editar e publicar templates.
         </Text>

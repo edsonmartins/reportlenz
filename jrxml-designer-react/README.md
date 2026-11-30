@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/edsonmartins/reportlenz/main/docs/imagens/icone.png" alt="ReportLenz" width="72" align="right">
+
 # @archbase/reportlenz-designer-react
 
 Designer e preview de relatórios **JRXML 7 contract-first** como componentes React. O render é real,
