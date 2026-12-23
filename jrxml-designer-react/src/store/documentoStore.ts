@@ -15,6 +15,8 @@ import { serializeJrxml, validateContract, validateSchema } from '@archbase/repo
 import { createStore } from 'zustand/vanilla';
 import { hookDoStore } from '../instancia';
 import type { BlocoReutilizavel } from '../blocos/biblioteca';
+import type { ResultadoDeFerramenta } from '../copiloto/ferramentas';
+import { executarFerramenta } from '../copiloto/ferramentas';
 import type { Alinhamento } from './mutacoes';
 import {
   alinharElementos,
@@ -159,6 +161,19 @@ export interface DocumentoState {
   /** Avisos da última mescla de mini-contrato (phase-4/6.2 — reaproveitamentos/renomeios). */
   avisosDeBloco: string[];
   limparAvisosDeBloco: () => void;
+
+  // Copiloto (ADR-029 D5, copiloto-no-editor/4.2): o turno da IA é UM passo de desfazer.
+  /** Turno da IA em andamento: um snapshot só, como no gesto; mudanças do usuário no meio entram nele. */
+  turnoDaIa: { snapshotInicial: ReportTemplate } | null;
+  /** Último turno encerrado com mudança: permite "Desfazer o turno" enquanto nada veio depois. */
+  ultimoTurnoDaIa: { snapshotInicial: ReportTemplate; resultado: ReportTemplate } | null;
+  iniciarTurnoDaIa: () => void;
+  /** Executa uma ferramenta do copiloto no documento aberto (abre o turno se preciso). */
+  executarFerramentaDaIa: (nome: string, argumentos: string) => ResultadoDeFerramenta;
+  /** Fecha o turno; devolve true se o turno mudou o documento. */
+  encerrarTurnoDaIa: () => boolean;
+  /** Desfaz o último turno da IA; false se houve mudança depois dele (aí só o desfazer comum). */
+  desfazerTurnoDaIa: () => boolean;
 }
 
 /** Fábrica — uma por instância do designer (ADR-025 §3). */
@@ -166,21 +181,30 @@ export function criarDocumentoStore() {
   return createStore<DocumentoState>()((set, get) => {
   /**
    * Via ÚNICA de commit de template (2.7): registra histórico (a menos que um
-   * gesto esteja aberto — o snapshot foi registrado no início do gesto),
-   * revalida e poda a seleção. `selecaoNova` permite comandos que também
-   * mudam a seleção (z-order, paste).
+   * gesto ou um turno da IA esteja aberto — o snapshot foi registrado no
+   * início), revalida e poda a seleção. `selecaoNova` permite comandos que
+   * também mudam a seleção (z-order, paste).
    */
   const aplicarTemplate = (proximo: ReportTemplate, selecaoNova?: CaminhoDeElemento[]) => {
-    const { template: atual, gesto, passado } = get();
+    const { template: atual, gesto, turnoDaIa, passado } = get();
     if (!atual || proximo === atual) return;
-    const novoPassado = gesto ? passado : [...passado, atual].slice(-LIMITE_DO_HISTORICO);
+    const novoPassado = gesto || turnoDaIa ? passado : [...passado, atual].slice(-LIMITE_DO_HISTORICO);
     set({
       template: proximo,
       passado: novoPassado,
       futuro: [],
       problemas: validarDocumento(proximo),
       selecao: podarSelecao(proximo, selecaoNova ?? get().selecao),
+      ultimoTurnoDaIa: null,
     });
+  };
+
+  /** Snapshot de abertura (gesto/turno): sai do histórico se nada mudou até o fechamento. */
+  const fecharSnapshot = (snapshot: ReportTemplate): boolean => {
+    const { passado, template } = get();
+    const mudou = template !== snapshot;
+    if (!mudou && passado[passado.length - 1] === snapshot) set({ passado: passado.slice(0, -1) });
+    return mudou;
   };
 
   return {
@@ -192,11 +216,11 @@ export function criarDocumentoStore() {
   gesto: null,
 
   novoDocumento: (template) => {
-    set({ template, selecao: [], problemas: validarDocumento(template), passado: [], futuro: [], gesto: null, clipboard: null, avisosDeBloco: [] });
+    set({ template, selecao: [], problemas: validarDocumento(template), passado: [], futuro: [], gesto: null, clipboard: null, avisosDeBloco: [], turnoDaIa: null, ultimoTurnoDaIa: null });
   },
 
   fecharDocumento: () => {
-    set({ template: null, selecao: [], problemas: [], passado: [], futuro: [], gesto: null, clipboard: null, avisosDeBloco: [] });
+    set({ template: null, selecao: [], problemas: [], passado: [], futuro: [], gesto: null, clipboard: null, avisosDeBloco: [], turnoDaIa: null, ultimoTurnoDaIa: null });
   },
 
   mutarTemplate: (mutacao) => {
@@ -275,27 +299,26 @@ export function criarDocumentoStore() {
   },
 
   iniciarGesto: () => {
-    const { template, gesto, passado } = get();
+    const { template, gesto, turnoDaIa, passado } = get();
     if (!template || gesto) return;
     // O snapshot entra JÁ no início; se o gesto terminar sem mudança, sai.
+    // Dentro de um turno da IA o gesto entra no snapshot do turno.
     set({
       gesto: { snapshotInicial: template },
-      passado: [...passado, template].slice(-LIMITE_DO_HISTORICO),
+      passado: turnoDaIa ? passado : [...passado, template].slice(-LIMITE_DO_HISTORICO),
       futuro: [],
     });
   },
 
   encerrarGesto: () => {
-    const { gesto, passado, template } = get();
+    const { gesto } = get();
     if (!gesto) return;
-    const semMudanca = template === gesto.snapshotInicial;
-    set({
-      gesto: null,
-      passado: semMudanca && passado[passado.length - 1] === gesto.snapshotInicial ? passado.slice(0, -1) : passado,
-    });
+    set({ gesto: null });
+    fecharSnapshot(gesto.snapshotInicial);
   },
 
   desfazer: () => {
+    if (get().turnoDaIa) get().encerrarTurnoDaIa();
     const { passado, futuro, template } = get();
     const anterior = passado[passado.length - 1];
     if (!template || !anterior) return;
@@ -343,6 +366,56 @@ export function criarDocumentoStore() {
   avisosDeBloco: [],
   limparAvisosDeBloco: () => {
     set({ avisosDeBloco: [] });
+  },
+
+  turnoDaIa: null,
+  ultimoTurnoDaIa: null,
+
+  iniciarTurnoDaIa: () => {
+    const { template, turnoDaIa, gesto, passado } = get();
+    if (!template || turnoDaIa) return;
+    set({
+      turnoDaIa: { snapshotInicial: template },
+      // Com um gesto aberto o snapshot dele já está no histórico.
+      passado: gesto ? passado : [...passado, template].slice(-LIMITE_DO_HISTORICO),
+      futuro: [],
+      ultimoTurnoDaIa: null,
+    });
+  },
+
+  executarFerramentaDaIa: (nome, argumentos) => {
+    const { template } = get();
+    if (!template) {
+      return { ok: false, erro: 'nenhum relatório aberto', novosProblemas: [], totalDeProblemas: 0, problemas: [] };
+    }
+    get().iniciarTurnoDaIa();
+    const execucao = executarFerramenta(template, nome, argumentos);
+    aplicarTemplate(execucao.template);
+    return execucao.resultado;
+  },
+
+  encerrarTurnoDaIa: () => {
+    const { turnoDaIa, gesto } = get();
+    if (!turnoDaIa) return false;
+    set({ turnoDaIa: null });
+    // Com um gesto do usuário ainda aberto, o passo fica com o gesto (o
+    // snapshot já registrado não sai) e não há "Desfazer o turno" isolado.
+    if (gesto) return get().template !== turnoDaIa.snapshotInicial;
+    const mudou = fecharSnapshot(turnoDaIa.snapshotInicial);
+    const { template } = get();
+    if (mudou && template) set({ ultimoTurnoDaIa: { snapshotInicial: turnoDaIa.snapshotInicial, resultado: template } });
+    return mudou;
+  },
+
+  desfazerTurnoDaIa: () => {
+    if (get().turnoDaIa) get().encerrarTurnoDaIa();
+    const { ultimoTurnoDaIa, template, passado } = get();
+    if (!ultimoTurnoDaIa || template !== ultimoTurnoDaIa.resultado || passado[passado.length - 1] !== ultimoTurnoDaIa.snapshotInicial) {
+      return false;
+    }
+    get().desfazer();
+    set({ ultimoTurnoDaIa: null });
+    return true;
   },
   };
 });
