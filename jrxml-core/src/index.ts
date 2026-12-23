@@ -60,6 +60,24 @@ export type { CodigoDeGate, ResultadoDeGate, ResultadoDosGates } from './publish
 export { lerReferenciaDeSubreport } from './validate/referenciaDeSubreport.js';
 export type { ReferenciaDeSubreport } from './validate/referenciaDeSubreport.js';
 
+// Catálogo do modelo para a IA do copiloto (ADR-029 D4).
+export {
+  CATALOGO_PARA_IA,
+  CHAVES_DO_RELATORIO,
+  VERSAO_DO_CATALOGO,
+  eKindDoCatalogo,
+  propriedadeDoElemento,
+  resumoDoCatalogo,
+} from './ia/catalogoParaIa.js';
+export type {
+  CatalogoParaIa,
+  DescricaoDeElemento,
+  DescricaoDePropriedade,
+  Descritor,
+  NomeDeObjeto,
+  TipoDePropriedade,
+} from './ia/catalogoParaIa.js';
+
 // Templates de referência (fixtures do harness Java e exemplos p/ o designer).
 export {
   REFERENCE_TEMPLATES,

@@ -1,0 +1,494 @@
+/**
+ * Catálogo do modelo para a IA (ADR-029 D4, REP-25; change copiloto-no-editor/2.1).
+ *
+ * Descreve, para o modelo de linguagem, os elementos, as propriedades, os
+ * tipos, os enums e as bandas do subconjunto do jrxml-core — só o que vale no
+ * documento, sem nada de UI (como o CatalogoLLMService do Mentors IPaaS).
+ * As ferramentas do copiloto usam o mesmo catálogo para recusar o que não
+ * existe (REP-27), e o servidor recebe o resumo e o hash.
+ *
+ * O catálogo é AMARRADO aos tipos do modelo: os descritores usam mapped types
+ * com `-?` sobre as interfaces e os enums usam `Record<União, true>`. Uma
+ * propriedade, um `kind` ou um valor de enum novo no modelo quebra o `tsc`
+ * até ser descrito aqui; o teste `catalogoParaIa.test.ts` confere o mesmo em
+ * tempo de execução, sobre os templates de referência.
+ */
+import { sha256 } from '../hash/sha256.js';
+import type { Band, BandSet, Group } from '../model/bands.js';
+import type { FieldDecl, ParamDecl, VariableDecl } from '../model/contract.js';
+import type {
+  BarcodeElement,
+  Element,
+  ElementBase,
+  ElementKind,
+  ImageElement,
+  Line,
+  SubreportParameter,
+  TableCell,
+  TableColumn,
+  TableColumnGroup,
+  TextField,
+} from '../model/elements.js';
+import type { Bounds, Box, PageFormat, Pen } from '../model/primitives.js';
+import type { ReportTemplate } from '../model/report.js';
+import type { ConditionalStyle, Style, StyleProps } from '../model/styles.js';
+
+// ---------------------------------------------------------------- tipos
+
+/** Objetos aninhados que uma propriedade pode referenciar. */
+export type NomeDeObjeto =
+  | 'bounds'
+  | 'style'
+  | 'pen'
+  | 'box'
+  | 'conditionalStyle'
+  | 'subreportParameter'
+  | 'tableColumn'
+  | 'tableCell'
+  | 'band'
+  | 'group'
+  | 'pageFormat'
+  | 'styleDef'
+  | 'field'
+  | 'parameter'
+  | 'variable';
+
+export type TipoDePropriedade =
+  | { tipo: 'texto' }
+  /** Expressão JasperReports: `$F{}`/`$P{}`/`$V{}` do contrato, vocabulário do G7. */
+  | { tipo: 'expressao' }
+  | { tipo: 'numero'; minimo?: number }
+  | { tipo: 'booleano' }
+  /** Cor `#RRGGBB`. */
+  | { tipo: 'cor' }
+  | { tipo: 'enum'; valores: readonly string[] }
+  | { tipo: 'objeto'; objeto: NomeDeObjeto }
+  | { tipo: 'lista'; de: NomeDeObjeto | 'element' | 'coluna' | 'texto' };
+
+export type DescricaoDePropriedade = TipoDePropriedade & {
+  descricao: string;
+  obrigatoria?: boolean;
+};
+
+/** Descritor exaustivo de uma interface: toda chave (inclusive opcional) descrita. */
+export type Descritor<T> = { [P in keyof T]-?: DescricaoDePropriedade };
+
+/** Propriedades próprias de um kind (fora `kind` e a base comum). */
+type Proprias<K extends ElementKind> = Omit<Extract<Element, { kind: K }>, 'kind' | keyof ElementBase>;
+
+export interface DescricaoDeElemento<K extends ElementKind = ElementKind> {
+  descricao: string;
+  propriedades: Descritor<Proprias<K>>;
+  /** Regras do subconjunto que o tipo sozinho não expressa. */
+  regras?: readonly string[];
+}
+
+export interface CatalogoParaIa {
+  versao: string;
+  unidades: string;
+  base: Descritor<ElementBase>;
+  elementos: { [K in ElementKind]: DescricaoDeElemento<K> };
+  objetos: Record<NomeDeObjeto, Record<string, DescricaoDePropriedade>>;
+  bandas: { [B in keyof BandSet]-?: string };
+  regras: readonly string[];
+}
+
+// ---------------------------------------------------------------- enums
+
+/** Valores de um enum do modelo: o `Record` exige todos e recusa extras. */
+function enumDe<T extends string>(todos: Record<T, true>): readonly T[] {
+  return Object.keys(todos) as T[];
+}
+
+type Valor<T> = NonNullable<T>;
+
+const HORIZONTAL = enumDe<Valor<StyleProps['hAlign']>>({ Left: true, Center: true, Right: true, Justified: true });
+const VERTICAL = enumDe<Valor<StyleProps['vAlign']>>({ Top: true, Middle: true, Bottom: true });
+const ESTILO_DE_LINHA = enumDe<Valor<Pen['lineStyle']>>({ Solid: true, Dashed: true, Dotted: true, Double: true });
+const BARCODE = enumDe<BarcodeElement['barcodeType']>({
+  Code128: true,
+  Code39: true,
+  EAN13: true,
+  EAN8: true,
+  Interleaved2Of5: true,
+  QRCode: true,
+  DataMatrix: true,
+  PDF417: true,
+});
+
+const enumProp = (valores: readonly string[], descricao: string): DescricaoDePropriedade => ({
+  tipo: 'enum',
+  valores,
+  descricao,
+});
+
+// ---------------------------------------------------------------- objetos
+
+const BOUNDS: Descritor<Bounds> = {
+  x: { tipo: 'numero', minimo: 0, descricao: 'posição horizontal dentro da banda (ou da célula/frame)', obrigatoria: true },
+  y: { tipo: 'numero', minimo: 0, descricao: 'posição vertical dentro da banda', obrigatoria: true },
+  width: { tipo: 'numero', minimo: 1, descricao: 'largura; x + width ≤ columnWidth', obrigatoria: true },
+  height: { tipo: 'numero', minimo: 1, descricao: 'altura; y + height ≤ altura da banda', obrigatoria: true },
+};
+
+const PEN: Descritor<Pen> = {
+  lineWidth: { tipo: 'numero', minimo: 0, descricao: 'espessura em pontos (ex.: 0.5)' },
+  lineStyle: enumProp(ESTILO_DE_LINHA, 'tipo de traço'),
+  lineColor: { tipo: 'cor', descricao: 'cor do traço' },
+};
+
+const BOX: Descritor<Box> = {
+  pen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda dos quatro lados' },
+  topPen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda de cima' },
+  leftPen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda da esquerda' },
+  bottomPen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda de baixo' },
+  rightPen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda da direita' },
+  padding: { tipo: 'numero', minimo: 0, descricao: 'espaçamento interno dos quatro lados' },
+  topPadding: { tipo: 'numero', minimo: 0, descricao: 'espaçamento interno de cima' },
+  leftPadding: { tipo: 'numero', minimo: 0, descricao: 'espaçamento interno da esquerda' },
+  bottomPadding: { tipo: 'numero', minimo: 0, descricao: 'espaçamento interno de baixo' },
+  rightPadding: { tipo: 'numero', minimo: 0, descricao: 'espaçamento interno da direita' },
+};
+
+const STYLE: Descritor<StyleProps> = {
+  mode: enumProp(enumDe<Valor<StyleProps['mode']>>({ Opaque: true, Transparent: true }), 'Opaque pinta o backcolor'),
+  forecolor: { tipo: 'cor', descricao: 'cor do texto/traço' },
+  backcolor: { tipo: 'cor', descricao: 'cor de fundo (só com mode Opaque)' },
+  fontName: { tipo: 'texto', descricao: 'fonte embarcada (padrão "DejaVu Sans")' },
+  fontSize: { tipo: 'numero', minimo: 1, descricao: 'tamanho da fonte em pontos' },
+  bold: { tipo: 'booleano', descricao: 'negrito' },
+  italic: { tipo: 'booleano', descricao: 'itálico' },
+  underline: { tipo: 'booleano', descricao: 'sublinhado' },
+  strikeThrough: { tipo: 'booleano', descricao: 'tachado' },
+  hAlign: enumProp(HORIZONTAL, 'alinhamento horizontal do texto'),
+  vAlign: enumProp(VERTICAL, 'alinhamento vertical do texto'),
+  rotation: enumProp(
+    enumDe<Valor<StyleProps['rotation']>>({ None: true, Left: true, Right: true, UpsideDown: true }),
+    'rotação do texto',
+  ),
+  pattern: { tipo: 'texto', descricao: 'formato de valor herdável pelo estilo' },
+  lineStyle: enumProp(ESTILO_DE_LINHA, 'tipo de traço padrão'),
+  box: { tipo: 'objeto', objeto: 'box', descricao: 'bordas e espaçamento interno' },
+};
+
+const CONDITIONAL_STYLE: Descritor<ConditionalStyle> = {
+  conditionExpression: { tipo: 'expressao', descricao: 'condição booleana', obrigatoria: true },
+  style: { tipo: 'objeto', objeto: 'style', descricao: 'propriedades aplicadas quando a condição vale', obrigatoria: true },
+};
+
+const STYLE_DEF: Descritor<Omit<Style, keyof StyleProps>> = {
+  name: { tipo: 'texto', descricao: 'nome do estilo, referenciado por styleRef', obrigatoria: true },
+  parentStyleRef: { tipo: 'texto', descricao: 'estilo do qual herda' },
+  isDefault: { tipo: 'booleano', descricao: 'estilo padrão do relatório (um só)' },
+  conditionalStyles: { tipo: 'lista', de: 'conditionalStyle', descricao: 'variações condicionais' },
+};
+
+const SUBREPORT_PARAMETER: Descritor<SubreportParameter> = {
+  name: { tipo: 'texto', descricao: 'parâmetro do sub-relatório', obrigatoria: true },
+  expression: { tipo: 'expressao', descricao: 'valor repassado', obrigatoria: true },
+};
+
+const TABLE_CELL: Descritor<TableCell> = {
+  height: { tipo: 'numero', minimo: 1, descricao: 'altura da célula', obrigatoria: true },
+  styleRef: { tipo: 'texto', descricao: 'estilo da célula' },
+  elements: { tipo: 'lista', de: 'element', descricao: 'elementos da célula (usam os itemFields da coleção)', obrigatoria: true },
+};
+
+/** Coluna simples e grupo de colunas descritos juntos (o grupo tem `columns`). */
+const TABLE_COLUMN: Descritor<TableColumn> & Descritor<Pick<TableColumnGroup, 'columns'>> = {
+  width: { tipo: 'numero', minimo: 1, descricao: 'largura; no grupo, a soma das filhas', obrigatoria: true },
+  header: { tipo: 'objeto', objeto: 'tableCell', descricao: 'cabeçalho (no grupo, a célula mesclada, obrigatória)' },
+  detail: { tipo: 'objeto', objeto: 'tableCell', descricao: 'célula de cada item (só coluna simples; obrigatória)' },
+  footer: { tipo: 'objeto', objeto: 'tableCell', descricao: 'rodapé da coluna' },
+  columns: { tipo: 'lista', de: 'coluna', descricao: 'colunas filhas (só grupo de colunas)' },
+};
+
+const BAND: Descritor<Band> = {
+  height: { tipo: 'numero', minimo: 0, descricao: 'altura da banda', obrigatoria: true },
+  splitType: enumProp(enumDe<Band['splitType']>({ Stretch: true, Prevent: true, Immediate: true }), 'quebra de página'),
+  elements: { tipo: 'lista', de: 'element', descricao: 'elementos da banda', obrigatoria: true },
+  printWhenExpression: { tipo: 'expressao', descricao: 'imprime a banda só quando verdadeira' },
+};
+
+const GROUP: Descritor<Group> = {
+  name: { tipo: 'texto', descricao: 'nome do grupo', obrigatoria: true },
+  expression: { tipo: 'expressao', descricao: 'quebra quando o valor muda (ex.: $F{cliente})', obrigatoria: true },
+  header: { tipo: 'objeto', objeto: 'band', descricao: 'cabeçalho do grupo' },
+  footer: { tipo: 'objeto', objeto: 'band', descricao: 'rodapé do grupo (subtotais)' },
+  startNewPage: { tipo: 'booleano', descricao: 'cada grupo começa em página nova' },
+};
+
+const PAGE_FORMAT: Descritor<PageFormat> = {
+  pageWidth: { tipo: 'numero', minimo: 1, descricao: 'largura da página (A4 = 595)', obrigatoria: true },
+  pageHeight: { tipo: 'numero', minimo: 1, descricao: 'altura da página (A4 = 842)', obrigatoria: true },
+  orientation: enumProp(enumDe<PageFormat['orientation']>({ Portrait: true, Landscape: true }), 'orientação'),
+  leftMargin: { tipo: 'numero', minimo: 0, descricao: 'margem esquerda', obrigatoria: true },
+  rightMargin: { tipo: 'numero', minimo: 0, descricao: 'margem direita', obrigatoria: true },
+  topMargin: { tipo: 'numero', minimo: 0, descricao: 'margem de cima', obrigatoria: true },
+  bottomMargin: { tipo: 'numero', minimo: 0, descricao: 'margem de baixo', obrigatoria: true },
+  columnCount: { tipo: 'numero', minimo: 1, descricao: 'colunas da página (etiquetas: 2-3)', obrigatoria: true },
+  columnWidth: { tipo: 'numero', minimo: 1, descricao: '(pageWidth - margens laterais - espaçamentos) / columnCount', obrigatoria: true },
+  columnSpacing: { tipo: 'numero', minimo: 0, descricao: 'espaço entre colunas', obrigatoria: true },
+  printOrder: enumProp(enumDe<Valor<PageFormat['printOrder']>>({ Vertical: true, Horizontal: true }), 'ordem de preenchimento das colunas'),
+};
+
+const ESCALAR = enumDe<ParamDecl['type']>({ string: true, integer: true, decimal: true, boolean: true, date: true, datetime: true });
+
+const FIELD: Descritor<FieldDecl> = {
+  name: { tipo: 'texto', descricao: 'nome do campo; pontos agrupam (ex.: cliente.nome)', obrigatoria: true },
+  type: enumProp(enumDe<FieldDecl['type']>({ string: true, integer: true, decimal: true, boolean: true, date: true, datetime: true, collection: true }), 'tipo'),
+  description: { tipo: 'texto', descricao: 'descrição para quem envia os dados' },
+  required: { tipo: 'booleano', descricao: 'o payload precisa trazer o campo' },
+  itemFields: { tipo: 'lista', de: 'field', descricao: 'campos de cada item (só collection)' },
+};
+
+const PARAMETER: Descritor<ParamDecl> = {
+  name: { tipo: 'texto', descricao: 'nome do parâmetro', obrigatoria: true },
+  type: enumProp(ESCALAR, 'tipo'),
+  description: { tipo: 'texto', descricao: 'descrição' },
+  required: { tipo: 'booleano', descricao: 'obrigatório' },
+  defaultValueExpression: { tipo: 'expressao', descricao: 'valor padrão' },
+};
+
+const VARIABLE: Descritor<VariableDecl> = {
+  name: { tipo: 'texto', descricao: 'nome da variável', obrigatoria: true },
+  type: enumProp(ESCALAR, 'tipo'),
+  calculation: enumProp(
+    enumDe<VariableDecl['calculation']>({
+      Nothing: true,
+      Count: true,
+      DistinctCount: true,
+      Sum: true,
+      Average: true,
+      Lowest: true,
+      Highest: true,
+      StandardDeviation: true,
+      Variance: true,
+      System: true,
+      First: true,
+    }),
+    'cálculo',
+  ),
+  expression: { tipo: 'expressao', descricao: 'valor acumulado a cada registro' },
+  resetType: enumProp(
+    enumDe<Valor<VariableDecl['resetType']>>({ None: true, Report: true, Page: true, Column: true, Group: true }),
+    'quando zera',
+  ),
+  resetGroup: { tipo: 'texto', descricao: 'grupo que zera (com resetType Group)' },
+  initialValueExpression: { tipo: 'expressao', descricao: 'valor inicial' },
+};
+
+// ---------------------------------------------------------------- elementos
+
+const BASE: Descritor<ElementBase> = {
+  key: { tipo: 'texto', descricao: 'identificador estável do elemento no design' },
+  bounds: { tipo: 'objeto', objeto: 'bounds', descricao: 'posição e tamanho em pontos', obrigatoria: true },
+  styleRef: { tipo: 'texto', descricao: 'nome de um estilo do relatório' },
+  style: { tipo: 'objeto', objeto: 'style', descricao: 'sobrescritas locais (vencem o styleRef)' },
+  printWhenExpression: { tipo: 'expressao', descricao: 'imprime só quando verdadeira' },
+};
+
+const ELEMENTOS: CatalogoParaIa['elementos'] = {
+  staticText: {
+    descricao: 'texto fixo (rótulos, títulos)',
+    propriedades: { text: { tipo: 'texto', descricao: 'o texto', obrigatoria: true } },
+  },
+  textField: {
+    descricao: 'campo calculado por expressão (o elemento central)',
+    propriedades: {
+      expression: { tipo: 'expressao', descricao: 'ex.: $F{cliente.nome}, $V{PAGE_NUMBER}', obrigatoria: true },
+      pattern: { tipo: 'texto', descricao: 'formato: moeda "¤ #,##0.00", data "dd/MM/yyyy"' },
+      blankWhenNull: { tipo: 'booleano', descricao: 'mostra vazio quando o valor é nulo' },
+      textAdjust: enumProp(
+        enumDe<Valor<TextField['textAdjust']>>({ CutText: true, StretchHeight: true, ScaleFont: true }),
+        'texto maior que a caixa: corta, estica a altura ou reduz a fonte',
+      ),
+      conditionalStyles: { tipo: 'lista', de: 'conditionalStyle', descricao: 'estilos condicionais do campo' },
+    },
+    regras: ['Dentro de $F{}/$P{}/$V{} vai só o nome declarado; formatação é sempre o pattern.'],
+  },
+  line: {
+    descricao: 'linha (separadores)',
+    propriedades: {
+      direction: enumProp(enumDe<Valor<Line['direction']>>({ TopDown: true, BottomUp: true }), 'direção da diagonal'),
+      pen: { tipo: 'objeto', objeto: 'pen', descricao: 'traço' },
+    },
+  },
+  rectangle: {
+    descricao: 'retângulo (molduras, fundos)',
+    propriedades: {
+      radius: { tipo: 'numero', minimo: 0, descricao: 'raio dos cantos arredondados' },
+      pen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda' },
+    },
+  },
+  ellipse: {
+    descricao: 'elipse',
+    propriedades: { pen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda' } },
+  },
+  image: {
+    descricao: 'imagem (logotipo); a origem vem de expressão',
+    propriedades: {
+      expression: { tipo: 'expressao', descricao: 'ex.: $P{logo}', obrigatoria: true },
+      scaleImage: enumProp(
+        enumDe<Valor<ImageElement['scaleImage']>>({ Clip: true, FillFrame: true, RetainShape: true, RealHeight: true, RealSize: true }),
+        'como a imagem cabe na caixa',
+      ),
+      onErrorType: enumProp(enumDe<Valor<ImageElement['onErrorType']>>({ Error: true, Blank: true, Icon: true }), 'imagem que falha ao carregar'),
+    },
+  },
+  barcode: {
+    descricao: 'código de barras ou QR',
+    propriedades: {
+      barcodeType: enumProp(BARCODE, 'simbologia'),
+      expression: { tipo: 'expressao', descricao: 'conteúdo codificado', obrigatoria: true },
+      textPosition: enumProp(enumDe<Valor<BarcodeElement['textPosition']>>({ none: true, bottom: true, top: true }), 'texto legível'),
+    },
+    regras: ['textPosition só vale para Code128, Code39, EAN13, EAN8 e Interleaved2Of5 (ADR-023).'],
+  },
+  subreport: {
+    descricao: 'sub-relatório de um template já publicado',
+    propriedades: {
+      templateExpression: { tipo: 'expressao', descricao: 'literal "repo:<codename>" ou "repo:<codename>@n"', obrigatoria: true },
+      dataSourceExpression: { tipo: 'expressao', descricao: 'coleção do payload que alimenta o sub-relatório' },
+      parameters: { tipo: 'lista', de: 'subreportParameter', descricao: 'parâmetros repassados', obrigatoria: true },
+    },
+    regras: ['templateExpression é sempre o literal "repo:<codename>" de um template publicado, nunca $P/$F (ADR-020).'],
+  },
+  frame: {
+    descricao: 'contêiner com borda própria que agrupa elementos',
+    propriedades: { elements: { tipo: 'lista', de: 'element', descricao: 'filhos, com posição relativa ao frame', obrigatoria: true } },
+  },
+  table: {
+    descricao: 'tabela de itens, alimentada por um campo collection do contrato',
+    propriedades: {
+      datasetField: { tipo: 'texto', descricao: 'nome do field collection que alimenta as linhas', obrigatoria: true },
+      columns: { tipo: 'lista', de: 'coluna', descricao: 'colunas simples ou grupos de colunas', obrigatoria: true },
+    },
+    regras: [
+      'As células usam os itemFields da coleção pelo nome (ex.: $F{descricao}).',
+      'Fora da tabela, nunca referencie item de coleção.',
+    ],
+  },
+};
+
+// ---------------------------------------------------------------- catálogo
+
+const SEM_VERSAO: Omit<CatalogoParaIa, 'versao'> = {
+  unidades: 'pontos (72 pt = 1 polegada; A4 = 595 × 842)',
+  base: BASE,
+  elementos: ELEMENTOS,
+  objetos: {
+    bounds: BOUNDS,
+    style: STYLE,
+    pen: PEN,
+    box: BOX,
+    conditionalStyle: CONDITIONAL_STYLE,
+    subreportParameter: SUBREPORT_PARAMETER,
+    tableColumn: TABLE_COLUMN,
+    tableCell: TABLE_CELL,
+    band: BAND,
+    group: GROUP,
+    pageFormat: PAGE_FORMAT,
+    styleDef: STYLE_DEF,
+    field: FIELD,
+    parameter: PARAMETER,
+    variable: VARIABLE,
+  },
+  bandas: {
+    title: 'título, uma vez no início',
+    background: 'fundo de todas as páginas',
+    pageHeader: 'cabeçalho de cada página',
+    columnHeader: 'cabeçalho de cada coluna',
+    detail: 'repetida por registro (lista de bandas)',
+    columnFooter: 'rodapé de cada coluna',
+    pageFooter: 'rodapé de cada página',
+    summary: 'resumo, uma vez no fim',
+    noData: 'impressa quando não há registros',
+    groups: 'grupos de quebra, com cabeçalho e rodapé',
+  },
+  regras: [
+    'Sem fonte de dados embutida: nada de query, SQL ou conexão. Os dados chegam pelo contrato (ADR-003).',
+    'Toda $F/$P/$V referencia um field, parameter ou variable do contrato (ou PAGE_NUMBER e afins).',
+    'Elementos não vazam da banda: y + height ≤ altura da banda; x + width ≤ columnWidth.',
+    'Cores no formato #RRGGBB. Datas "dd/MM/yyyy", moeda "¤ #,##0.00".',
+  ],
+};
+
+/** Hash curto do conteúdo: muda quando qualquer descrição muda. */
+export const VERSAO_DO_CATALOGO = sha256(JSON.stringify(SEM_VERSAO)).slice(0, 16);
+
+export const CATALOGO_PARA_IA: CatalogoParaIa = { versao: VERSAO_DO_CATALOGO, ...SEM_VERSAO };
+
+/** Descrição de uma propriedade de um kind (própria ou da base); `undefined` se não existe. */
+export function propriedadeDoElemento(kind: string, nome: string): DescricaoDePropriedade | undefined {
+  const elemento = (CATALOGO_PARA_IA.elementos as Record<string, DescricaoDeElemento | undefined>)[kind];
+  if (!elemento) return undefined;
+  return (
+    (elemento.propriedades as Record<string, DescricaoDePropriedade>)[nome] ??
+    (CATALOGO_PARA_IA.base as Record<string, DescricaoDePropriedade>)[nome]
+  );
+}
+
+/** O `kind` existe no subconjunto? */
+export function eKindDoCatalogo(kind: string): kind is ElementKind {
+  return Object.prototype.hasOwnProperty.call(CATALOGO_PARA_IA.elementos, kind);
+}
+
+function tipoCurto(p: DescricaoDePropriedade): string {
+  switch (p.tipo) {
+    case 'enum':
+      return p.valores.join('|');
+    case 'objeto':
+      return `{${p.objeto}}`;
+    case 'lista':
+      return `[${p.de}]`;
+    case 'numero':
+      return 'numero';
+    default:
+      return p.tipo;
+  }
+}
+
+function linhas(props: Record<string, DescricaoDePropriedade>): string {
+  return Object.entries(props)
+    .map(([nome, p]) => `  ${nome}${p.obrigatoria ? '' : '?'}: ${tipoCurto(p)} — ${p.descricao}`)
+    .join('\n');
+}
+
+/**
+ * Resumo em texto para o prompt (o JSON completo é mais caro em tokens).
+ * Determinístico: mesma versão do catálogo, mesmo texto.
+ */
+export function resumoDoCatalogo(catalogo: CatalogoParaIa = CATALOGO_PARA_IA): string {
+  const partes: string[] = [
+    `CATÁLOGO ReportLenz v${catalogo.versao} — medidas em ${catalogo.unidades}`,
+    'REGRAS:',
+    ...catalogo.regras.map((r) => `- ${r}`),
+    'BANDAS:',
+    ...Object.entries(catalogo.bandas).map(([nome, d]) => `- ${nome}: ${d}`),
+    'TODO ELEMENTO tem:',
+    linhas(catalogo.base),
+    'ELEMENTOS (kind):',
+  ];
+  for (const [kind, e] of Object.entries(catalogo.elementos) as [string, DescricaoDeElemento][]) {
+    partes.push(`- ${kind}: ${e.descricao}`);
+    partes.push(linhas(e.propriedades));
+    for (const r of e.regras ?? []) partes.push(`  regra: ${r}`);
+  }
+  partes.push('OBJETOS:');
+  for (const [nome, props] of Object.entries(catalogo.objetos)) {
+    partes.push(`- ${nome}:`);
+    partes.push(linhas(props));
+  }
+  return partes.join('\n');
+}
+
+/** Para testes e ferramentas: as chaves do relatório que o catálogo descreve no topo. */
+export const CHAVES_DO_RELATORIO: readonly (keyof ReportTemplate)[] = enumDe<keyof ReportTemplate>({
+  name: true,
+  pageFormat: true,
+  properties: true,
+  styles: true,
+  dataContract: true,
+  bands: true,
+});
