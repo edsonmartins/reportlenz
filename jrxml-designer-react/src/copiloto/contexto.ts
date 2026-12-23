@@ -181,7 +181,7 @@ function montar(template: ReportTemplate, opcoes: OpcoesDoContexto, resumir: (ch
   linhas.push(`RELATÓRIO ${template.name} — estado ATUAL (já inclui o que as ferramentas aplicaram neste turno)`);
   linhas.push(
     `PÁGINA ${p.pageWidth}×${p.pageHeight} ${p.orientation === 'Landscape' ? 'paisagem' : 'retrato'}; margens esq=${p.leftMargin} dir=${p.rightMargin} topo=${p.topMargin} base=${p.bottomMargin}; ` +
-      `colunas ${p.columnCount}×${p.columnWidth} espaço=${p.columnSpacing}${p.printOrder ? ` ordem=${p.printOrder}` : ''}`,
+      `colunas ${p.columnCount}×${p.columnWidth} espaço=${p.columnSpacing}${p.printOrder ? ` ordem=${p.printOrder}` : ''}${p.dpi ? `; dpi=${p.dpi}` : ''}`,
   );
   const props = Object.entries(template.properties);
   if (props.length > 0) linhas.push(`PROPRIEDADES ${props.map(([k, v]) => `${k}=${curto(v)}`).join('; ')}`);

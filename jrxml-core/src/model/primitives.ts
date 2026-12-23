@@ -31,7 +31,18 @@ export interface PageFormat {
    * `Vertical` (default do engine) desce a coluna; `Horizontal` atravessa.
    */
   printOrder?: 'Vertical' | 'Horizontal';
+  /**
+   * DPI do template (JR 7.1.0+, atributo `dpi` da raiz; ADR-030). Ausente = padrão do engine (72).
+   * As medidas continuam em pt; o DPI vai para os metadados do documento gerado.
+   */
+  dpi?: number;
 }
+
+/**
+ * Cor de fundo da página (JR 7.1.1+; ADR-030). É uma PROPRIEDADE do relatório, não um atributo:
+ * `<property name="net.sf.jasperreports.page.backcolor" value="#RRGGBB"/>`.
+ */
+export const PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA = 'net.sf.jasperreports.page.backcolor';
 
 /** Alinhamentos de texto (nomes do JRXML 7). */
 export type HorizontalAlign = 'Left' | 'Center' | 'Right' | 'Justified';

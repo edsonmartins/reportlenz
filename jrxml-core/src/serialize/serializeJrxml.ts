@@ -446,6 +446,8 @@ export function serializeJrxml(t: ReportTemplate): string {
 
   const rootOpen = `<jasperReport${attrs([
     ['name', t.name],
+    // JR 7.1: a Library emite dpi logo depois de name.
+    ['dpi', pf.dpi],
     ['columnCount', pf.columnCount === 1 ? undefined : pf.columnCount],
     ['pageWidth', pf.pageWidth],
     ['pageHeight', pf.pageHeight],

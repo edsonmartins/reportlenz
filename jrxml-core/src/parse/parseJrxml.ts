@@ -759,6 +759,7 @@ function parsePageFormat(ctx: Ctx, root: XmlNode): PageFormat {
     columnWidth: numAttr(ctx, root, 'columnWidth', path) ?? 555,
     columnSpacing: numAttr(ctx, root, 'columnSpacing', path) ?? 0,
     ...opt('printOrder', oneOf(ctx, attr(root, 'printOrder'), ['Vertical', 'Horizontal'] as const, 'printOrder', path)),
+    ...opt('dpi', numAttr(ctx, root, 'dpi', path)),
   };
 }
 

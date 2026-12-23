@@ -3,7 +3,7 @@
  *
  * Invariantes deste pacote:
  * - I-7: TypeScript puro — sem Vue, React ou APIs de DOM.
- * - ADR-002: dialeto-alvo JRXML 7 (Library 7.0.7); 6.x é rejeitado.
+ * - ADR-002 + ADR-030: dialeto-alvo JRXML 7 (Library 7.1.1); 6.x é rejeitado.
  * - ADR-003: contract-first — `<queryString>` é proibido em qualquer caminho.
  *
  * A API pública (parseJrxml, serializeJrxml, validateSchema, validateContract,
@@ -11,7 +11,7 @@
  */
 
 /** Versão do dialeto JRXML alvo do parser/serializer (ADR-002). */
-export const JRXML_DIALECT_TARGET = '7.0.7' as const;
+export const JRXML_DIALECT_TARGET = '7.1.1' as const;
 
 // Modelo de domínio (RFC-001 §3) — tarefa phase-0/3.1.
 export * from './model/index.js';

@@ -2,6 +2,7 @@
  * Modelo de domínio do jrxml-core (RFC-001 §3).
  */
 export type { Bounds, Box, HorizontalAlign, LineStyle, PageFormat, Pen, VerticalAlign } from './primitives.js';
+export { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA } from './primitives.js';
 export type { ConditionalStyle, Style, StyleProps } from './styles.js';
 export type {
   BarcodeElement,

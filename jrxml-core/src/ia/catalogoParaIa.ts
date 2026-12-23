@@ -230,6 +230,7 @@ const PAGE_FORMAT: Descritor<PageFormat> = {
   columnWidth: { tipo: 'numero', minimo: 1, descricao: '(pageWidth - margens laterais - espaçamentos) / columnCount', obrigatoria: true },
   columnSpacing: { tipo: 'numero', minimo: 0, descricao: 'espaço entre colunas', obrigatoria: true },
   printOrder: enumProp(enumDe<Valor<PageFormat['printOrder']>>({ Vertical: true, Horizontal: true }), 'ordem de preenchimento das colunas'),
+  dpi: { tipo: 'numero', minimo: 1, descricao: 'DPI do documento gerado (vazio = 72); as medidas seguem em pt' },
 };
 
 const ESCALAR = enumDe<ParamDecl['type']>({ string: true, integer: true, decimal: true, boolean: true, date: true, datetime: true });

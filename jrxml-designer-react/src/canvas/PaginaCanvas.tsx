@@ -12,10 +12,12 @@ interface PaginaCanvasProps {
   zoom: number;
   mostrarGrid: boolean;
   passoGridMm: number;
+  /** Cor de fundo da página (JR 7.1.1, ADR-030); ausente = branca. */
+  corDeFundo?: string;
   children?: ReactNode;
 }
 
-export function PaginaCanvas({ pageFormat, zoom, mostrarGrid, passoGridMm, children }: PaginaCanvasProps) {
+export function PaginaCanvas({ pageFormat, zoom, mostrarGrid, passoGridMm, corDeFundo, children }: PaginaCanvasProps) {
   const larguraPx = ptParaPx(pageFormat.pageWidth, zoom);
   const alturaPx = ptParaPx(pageFormat.pageHeight, zoom);
   const util = areaUtil(pageFormat);
@@ -29,7 +31,7 @@ export function PaginaCanvas({ pageFormat, zoom, mostrarGrid, passoGridMm, child
         position: 'relative',
         width: larguraPx,
         height: alturaPx,
-        background: 'white',
+        background: corDeFundo ?? 'white',
         boxShadow: '0 1px 6px rgba(0,0,0,0.25)',
       }}
     >

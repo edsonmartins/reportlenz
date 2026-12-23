@@ -45,6 +45,7 @@ function normalizarPagina(bruto: unknown): PageFormat {
     pf.columnWidth = Math.floor((util - (pf.columnCount - 1) * pf.columnSpacing) / pf.columnCount);
   }
   if (bruto.printOrder === 'Horizontal') pf.printOrder = 'Horizontal';
+  if (typeof bruto.dpi === 'number' && bruto.dpi > 0) pf.dpi = Math.round(bruto.dpi);
   return pf;
 }
 
