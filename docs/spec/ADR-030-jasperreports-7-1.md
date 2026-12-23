@@ -1,6 +1,6 @@
 # ADR-030 — JasperReports Library 7.1.1 como engine embarcada
 
-- **Status:** Proposed
+- **Status:** Accepted (aceito pelo usuário em 2026-12-23)
 - **Data:** 2026-12-23
 - **Relacionado:** ADR-002 (emenda), ADR-003, ADR-007, ADR-013, ADR-016, ADR-021, ADR-022, ADR-026
 - **Jira:** REP-1 (REP-4 a REP-7)
