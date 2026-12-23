@@ -10,7 +10,8 @@ filtrados pelo backend de domínio, e nunca há SQL embutido no relatório (LGPD
 
 **O que o ReportLenz oferece:**
 - **Editor visual:** canvas com réguas, grid e snap; contrato de dados; propriedades com herança de estilo;
-  tabelas com merge de colunas; undo/redo; assistente de IA.
+  tabelas com merge de colunas; undo/redo; copiloto de IA que edita o relatório aberto por conversa,
+  com desfazer por turno e ações rápidas (corrigir, sugerir propriedades, explicar, gerar expressão).
 - **Preview que é a verdade:** o render vem do engine JasperReports. O canvas é só a aproximação, e é
   rotulado como tal.
 - **Governança:** publicação com 8 gates (G1–G8), entre eles o dialeto 7, o anti-SQL, a segurança de
@@ -169,6 +170,22 @@ set -a; . deploy/.env; set +a; pnpm --dir e2e test   # interface: login por popu
 Os dois criam usuários e clients **temporários** no Keycloak e os removem no fim; os usuários de
 homologação não são tocados. O CI roda os dois a cada PR (job `e2e`), com segredos aleatórios.
 
+O E2E do copiloto (`e2e/testes/copiloto.spec.ts`) usa um provedor de IA **simulado**
+(`deploy/ia-simulada`), que só sobe com `--profile e2e`. Para rodá-lo localmente, ponha no `.env`
+`OPENROUTER_API_KEY=e2e-simulada` e `REPORTLENZ_LLM_BASE_URL=http://ia-simulada:8099/v1`, e suba o
+compose com `--profile e2e`.
+
+**Avaliação ao vivo do copiloto (opcional, com provedor real):** são 8 pedidos sobre modelos do catálogo,
+com aceite determinístico sobre o documento e limiar de 80% (`COPILOTO_LIMIAR`). Fica fora do `npm test`.
+
+```bash
+COPILOTO_SERVICO=http://localhost:8087 pnpm --dir jrxml-designer-react avaliar:copiloto   # serviço já no ar
+OPENROUTER_API_KEY=... jrxml-designer-react/avaliacoes/comparar-modelos.sh google/gemini-3.8-flash deepseek/deepseek-v4.1-flash
+```
+
+O `comparar-modelos.sh` sobe o jar construído uma vez por modelo, num diretório temporário, e resume a
+taxa de acerto e os tokens de cada modelo.
+
 ### Pacotes npm: designer embutível (ADR-025)
 
 O editor, o preview e a impressão são publicados como componentes React:
@@ -246,7 +263,10 @@ A aplicação de teste `exemplos/host-spring` prova a convivência no CI.
 | `reportlenz.seguranca.issuer` / `jwk-set-uri` / `client-id` | — / — / `reportlenz` | realm Keycloak |
 | `reportlenz.registro.habilitado` | `true` | registro de templates no `DataSource` da aplicação |
 | `reportlenz.batch.habilitado` | `true` | lotes (exige Redis e o registro; sem Redis o boot falha dizendo o que fazer) |
-| `reportlenz.assistente.habilitado` | `true` | IA (sem chave OpenRouter responde 503) |
+| `reportlenz.assistente.habilitado` | `true` | IA: `/assist/gerar-template`, `/assist/gerar-expressao` e o copiloto `/assist/conversa` (sem chave responde 503) |
+| `reportlenz.assist.base-url` / `api-key` / `model` | OpenRouter / — / `google/gemini-3.8-flash` | provedor OpenAI-compatível (ADR-014). O copiloto exige modelo com function calling; sem ele, 422 `IA_MODELO_SEM_FERRAMENTAS` |
+| `reportlenz.assist.limite-por-minuto` | `10` | turnos por usuário por minuto (429); `0` = sem limite |
+| `reportlenz.assist.max-iteracoes` / `timeout-ms` | `8` / `120000` | rodadas de ferramenta por turno do copiloto e tempo máximo de uma resposta do provedor |
 | `reportlenz.cors.origens-permitidas` | vazio | origens do componente React em outra origem |
 | `reportlenz.recursos.urls-permitidas` | vazio | prefixos de URL de onde imagens podem vir |
 | `reportlenz.storage.provider` | `LOCAL` | saídas do batch: `LOCAL` ou `MINIO` (S3) |

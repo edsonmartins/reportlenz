@@ -78,6 +78,41 @@ valores padrão dependem do modo:
 
 `acoesExtras` coloca conteúdo da aplicação na barra do designer.
 
+### Copiloto de IA
+
+Com `recursos.assistente` ligado, a barra mostra o botão **💬 Copiloto**. Ele abre um painel de conversa
+ao lado do canvas (ADR-029):
+
+- **Pedidos em português:** "põe um subtotal por categoria no rodapé do grupo". A IA edita o documento
+  aberto por ferramentas, e você vê o canvas mudar enquanto ela trabalha. As ferramentas inserem, alteram
+  e removem elementos, mexem em bandas, grupos, colunas de tabela, contrato, estilos e página, e validam
+  o relatório. Rodam no navegador, sobre o mesmo modelo do editor, e recusam elemento, propriedade ou
+  referência fora do catálogo e do contrato.
+- **Um turno, um passo de desfazer:** ao fim, o painel lista o que foi aplicado e oferece **Manter** ou
+  **Desfazer o turno**. O Ctrl+Z do editor também desfaz o turno inteiro de uma vez.
+- **Ações rápidas:**
+
+  | Ação | O que faz | Limite garantido no navegador |
+  |---|---|---|
+  | Corrigir problemas | corrige o que o painel Problemas aponta | — |
+  | Sugerir propriedades | preenche o elemento selecionado | só o selecionado e só propriedades **vazias** |
+  | Explicar o relatório | explica dados, bandas e riscos | não edita nada |
+  | Gerar expressão | escreve a expressão a partir de uma descrição | só a `expression` do selecionado |
+
+- **Gerar do zero…:** fica dentro do painel. Gera um relatório inteiro a partir de uma descrição, como
+  rascunho para revisar antes de carregar (`/assist/gerar-template`).
+
+**O que vai ao provedor de IA:** a mensagem, a estrutura do relatório (bandas, elementos, expressões e
+estilos) e o contrato (nomes e tipos). Nunca vão dados. O conteúdo do relatório vai cercado, como dado e
+não como instrução. Nada é salvo nem publicado pela IA: salvar e publicar continuam com você, com os
+mesmos gates.
+
+**O que o serviço precisa:**
+- A rota `POST /assist/conversa` (SSE), com o papel `reportlenz-designer`.
+- Um modelo com function calling. O padrão é `google/gemini-3.8-flash` no OpenRouter.
+
+Sem chave ou com o provedor fora, o painel avisa e o editor segue funcionando.
+
 ## `<ReportLenzPreview>`
 
 Mostra o render de um template **publicado** com os dados da aplicação, só leitura, com zoom e paginação:
