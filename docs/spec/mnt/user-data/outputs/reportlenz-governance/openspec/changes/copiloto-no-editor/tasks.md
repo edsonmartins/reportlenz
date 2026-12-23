@@ -20,14 +20,14 @@
 - [x] 4.1 Ferramentas sobre `store/mutacoes.ts`, com recusa do desconhecido e resultado com problemas
 - [x] 4.2 Turno da IA como um passo de desfazer (agrupar mutações no histórico do store)
 - [x] 4.3 Resumo do relatório aberto para o contexto, com teto de tamanho
-- [ ] 4.4 Painel de conversa (streaming, ações aplicadas, parar, Manter / Desfazer o turno, aviso de envio
+- [x] 4.4 Painel de conversa (streaming, ações aplicadas, parar, Manter / Desfazer o turno, aviso de envio
       ao provedor), ligado por `recursos.assistente`, no lugar do `AssistenteDrawer`
 - [ ] 4.5 Ações rápidas: corrigir erros do checker, sugerir propriedades (só campos vazios), explicar,
       gerar expressão
 
 ## 5. Testes e documentação (REP-31, REP-32)
 - [x] 5.1 Starter: loop com modelo falso (iterações, limite, cerca, chave ausente, nome de ferramenta fora da lista)
-- [ ] 5.2 Designer: ferramentas (recusa, desfazer por turno) e painel
+- [x] 5.2 Designer: ferramentas (recusa, desfazer por turno) e painel
 - [ ] 5.3 E2E Playwright com provedor de IA simulado
 - [ ] 5.4 Evals ao vivo opcionais (`OPENROUTER_API_KEY`) sobre cenários do ADR-022, com comparação de modelos e limiar de aceite
 - [ ] 5.5 README do designer e do starter, e `docs/CLAUDE.md`
