@@ -445,7 +445,8 @@ JasperReports Library (LGPLv3) para uso server-side interno (ADR-006/ADR-019).
 | `REPORTLENZ_RETENCAO_DIAS` / `_CRON` | `30` / `0 30 3 * * *` | Purga de jobs terminados: banco + PDFs (ADR-018) |
 | `REPORTLENZ_MAX_REQUEST_MB` | `25` | Corpo máximo (413) |
 | `REPORTLENZ_BATCH_MAX_ITENS` | `20000` | Itens por lote (400) |
-| `REPORTLENZ_ASSIST_LIMITE_POR_MINUTO` | `10` | Chamadas à IA por usuário/minuto (429); `0` = sem limite |
+| `REPORTLENZ_ASSIST_LIMITE_POR_MINUTO` | `10` | Chamadas à IA por usuário/minuto (429); `0` = sem limite. No copiloto, conta turnos do usuário |
+| `REPORTLENZ_ASSIST_MAX_ITERACOES` / `_TIMEOUT_MS` | `8` / `120000` | Copiloto no editor (ADR-029): rodadas de ferramenta por turno e tempo máximo da resposta. O modelo precisa de function calling (senão 422 `IA_MODELO_SEM_FERRAMENTAS`) |
 | `OPENROUTER_API_KEY` / `REPORTLENZ_LLM_*` | — | IA (ADR-014); sem chave o assistente responde 503 |
 | `OTEL_SAMPLING` / `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` | `0.1` / localhost | Tracing OTLP |
 

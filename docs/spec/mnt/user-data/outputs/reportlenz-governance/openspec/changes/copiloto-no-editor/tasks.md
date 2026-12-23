@@ -9,12 +9,12 @@
 - [x] 2.2 Teste que quebra quando um `kind` ou propriedade do modelo fica fora do catálogo
 
 ## 3. Starter (REP-26)
-- [ ] 3.1 `ClienteDeInferencia` com `tools` e `stream: true` (OpenAI-compatível); erro claro para modelo
+- [x] 3.1 `ClienteDeInferencia` com `tools` e `stream: true` (OpenAI-compatível); erro claro para modelo
       sem function calling
-- [ ] 3.2 `POST /assist/conversa` (SSE: `texto`, `ferramenta`, `fim`, `erro`), lista fixa de nomes de
+- [x] 3.2 `POST /assist/conversa` (SSE: `texto`, `ferramenta`, `fim`, `erro`), lista fixa de nomes de
       ferramenta, teto de tamanho e de iterações, contagem de tokens
-- [ ] 3.3 Cerca com nonce para o contexto e os resultados de ferramenta; prompt de sistema do copiloto
-- [ ] 3.4 `LimiteDaIa` por turno do usuário; `IA_INDISPONIVEL` antes e depois do início do stream
+- [x] 3.3 Cerca com nonce para o contexto e os resultados de ferramenta; prompt de sistema do copiloto
+- [x] 3.4 `LimiteDaIa` por turno do usuário; `IA_INDISPONIVEL` antes e depois do início do stream
 
 ## 4. Designer (REP-27, REP-28, REP-29, REP-30)
 - [ ] 4.1 Ferramentas sobre `store/mutacoes.ts`, com recusa do desconhecido e resultado com problemas
@@ -26,7 +26,7 @@
       gerar expressão
 
 ## 5. Testes e documentação (REP-31, REP-32)
-- [ ] 5.1 Starter: loop com modelo falso (iterações, limite, cerca, chave ausente, nome de ferramenta fora da lista)
+- [x] 5.1 Starter: loop com modelo falso (iterações, limite, cerca, chave ausente, nome de ferramenta fora da lista)
 - [ ] 5.2 Designer: ferramentas (recusa, desfazer por turno) e painel
 - [ ] 5.3 E2E Playwright com provedor de IA simulado
 - [ ] 5.4 Evals ao vivo opcionais (`OPENROUTER_API_KEY`) sobre cenários do ADR-022, com comparação de modelos e limiar de aceite

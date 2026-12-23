@@ -75,8 +75,14 @@ reportlenz:
     model: ${REPORTLENZ_LLM_MODEL:google/gemini-2.5-flash}
     temperature: ${REPORTLENZ_LLM_TEMPERATURE:0.2}
     max-tokens: ${REPORTLENZ_LLM_MAX_TOKENS:16000}
-    # ADR-018 §3: chamadas por usuário por minuto (Redis, entre instâncias); 0 = sem limite
+    # ADR-018 §3: chamadas por usuário por minuto (Redis, entre instâncias); 0 = sem limite.
+    # No copiloto (ADR-029 D8) conta turnos do usuário; as idas e voltas de ferramenta do
+    # turno têm teto próprio de limite × max-iteracoes.
     limite-por-minuto: ${REPORTLENZ_ASSIST_LIMITE_POR_MINUTO:10}
+    # ADR-029 D2: rodadas de ferramenta por turno do copiloto (o modelo precisa de function calling)
+    max-iteracoes: ${REPORTLENZ_ASSIST_MAX_ITERACOES:8}
+    # Tempo máximo de uma resposta do provedor no copiloto (stream)
+    timeout-ms: ${REPORTLENZ_ASSIST_TIMEOUT_MS:120000}
   fila:
     nome: ${REPORTLENZ_FILA:reportlenz:render:fila}
     # Streams (change fila-redis-streams): pendente órfã é reivindicada após este idle

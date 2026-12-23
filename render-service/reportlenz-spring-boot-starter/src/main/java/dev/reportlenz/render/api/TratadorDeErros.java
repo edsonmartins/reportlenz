@@ -134,6 +134,28 @@ public class TratadorDeErros {
                 .body(new ErroResponse("IA_RESPOSTA_INVALIDA", e.getMessage()));
     }
 
+    /** Pedido do copiloto fora do formato ou dos limites (ADR-029). */
+    @ExceptionHandler(dev.reportlenz.render.assist.ErroDoAssistente.RequisicaoInvalida.class)
+    public ResponseEntity<ErroResponse> requisicaoDoCopilotoInvalida(
+            dev.reportlenz.render.assist.ErroDoAssistente.RequisicaoInvalida e) {
+        return ResponseEntity.badRequest().body(new ErroResponse("IA_REQUISICAO_INVALIDA", e.getMessage()));
+    }
+
+    /** O modelo configurado não aceita function calling: erro de configuração (ADR-029 D7). */
+    @ExceptionHandler(dev.reportlenz.render.assist.ErroDoAssistente.ModeloSemFerramentas.class)
+    public ResponseEntity<ErroResponse> modeloSemFerramentas(
+            dev.reportlenz.render.assist.ErroDoAssistente.ModeloSemFerramentas e) {
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(new ErroResponse("IA_MODELO_SEM_FERRAMENTAS", e.getMessage()));
+    }
+
+    /** Limite de uso do copiloto (ADR-018 §3, ADR-029 D8). */
+    @ExceptionHandler(dev.reportlenz.render.assist.ErroDoAssistente.LimiteExcedido.class)
+    public ResponseEntity<ErroResponse> limiteDaIaExcedido(dev.reportlenz.render.assist.ErroDoAssistente.LimiteExcedido e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", String.valueOf(e.retryAposSegundos()))
+                .body(new ErroResponse("IA_LIMITE_EXCEDIDO", e.getMessage()));
+    }
+
     /** Corpo do 422: a lista de violações do inputSchema (RFC-002 §5). */
     public record ErroValidacaoResponse(String codigo, String mensagem, java.util.List<String> violacoes) {}
 
