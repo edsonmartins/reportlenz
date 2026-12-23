@@ -128,6 +128,21 @@ headless   contrato   React      pro         governança
     - Os dados vêm SÓ de `montar`; o cliente manda parâmetros, nunca dados.
     - Matriz de papéis única em `MatrizDePapeis` (keycloak e `aplicacao`): rota nova entra lá.
     - Componente `<ReportLenzImprimir>`: `parametros` travados, `valoresIniciais` sugeridos, `onAntesDeExecutar`.
+  - `copiloto-no-editor` (ADR-029): conversa que edita o relatório aberto, com o laço no servidor e as
+    ferramentas no navegador.
+    - Servidor sem estado: `POST /assist/conversa` faz uma iteração por requisição, em SSE (`texto`,
+      `ferramenta`, `fim`, `erro`). Erros antes do stream saem como JSON (400/422/429/503).
+    - As 15 ferramentas: `FERRAMENTAS_PERMITIDAS` (starter) = `NOMES_DAS_FERRAMENTAS` (designer), igualdade
+      garantida por teste. Ferramenta nova entra nas duas listas, na declaração e em `executarFerramenta`.
+    - Recusa no navegador: o que está fora do catálogo ou do contrato volta ao modelo como `ok: false`, e
+      o documento não muda. Pull no argumento é recusado no servidor (`CONTRACT_PULL_FORBIDDEN`).
+    - Um turno = um passo de desfazer (`turnoDaIa` no `documentoStore`).
+    - O estado ATUAL do relatório vai na última mensagem, depois dos resultados das ferramentas, cercado
+      por nonce (`CercaDeConteudo`).
+    - Ações rápidas (`acoesRapidas.ts`): subconjunto de ferramentas + `guarda`. Limite prometido na
+      interface ("só vazias", "só a expression") se garante na guarda, não só no prompt.
+    - Testes: o E2E usa `deploy/ia-simulada` (profile `e2e`), e o CI nunca chama provedor real. A
+      avaliação ao vivo (`avaliacoes/`, limiar 80%) é opcional e fica fora do `npm test`.
   - Publicação (`release.yml`, tag `v*`):
     - **npm:** escopo `@archbase` (`@archbase/reportlenz-*`), no processo do archbase-react.
     - **Maven Central:** `br.com.archbase` (namespace do Archbase; os pacotes Java seguem `dev.reportlenz.*`), no processo do archflow (perfil `maven-central`, POM achatado,
@@ -194,6 +209,11 @@ começar (granularidade session-sized é um princípio, não sugestão).
 - Inferência **local por padrão**; nada de layout/contrato/dados de exemplo para nuvem sem consentimento.
 - Saída da IA é **sempre draft editável** e **sempre passa pelos gates** (§7). IA não tem caminho privilegiado.
 - ADR-010 só vira `Accepted` após o spike de qualidade (taxa de JRXML 7 válido na primeira geração).
+- Copiloto (ADR-029, que emenda o ADR-014 §4): o "rascunho" é o documento aberto e não salvo. A IA edita,
+  mas nunca salva nem publica. O usuário mantém ou desfaz o turno.
+- Ao trocar o modelo padrão ou mexer em prompt ou ferramenta, rode a avaliação ao vivo
+  (`jrxml-designer-react/avaliacoes/comparar-modelos.sh`) e registre a taxa no PR. Nunca ponha chave
+  de provedor em commit, log ou PR.
 
 ---
 

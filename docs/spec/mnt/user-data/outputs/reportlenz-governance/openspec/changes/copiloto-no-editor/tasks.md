@@ -30,4 +30,4 @@
 - [x] 5.2 Designer: ferramentas (recusa, desfazer por turno) e painel
 - [x] 5.3 E2E Playwright com provedor de IA simulado
 - [x] 5.4 Evals ao vivo opcionais (`OPENROUTER_API_KEY`) sobre cenários do ADR-022, com comparação de modelos e limiar de aceite
-- [ ] 5.5 README do designer e do starter, e `docs/CLAUDE.md`
+- [x] 5.5 README do designer e do starter, e `docs/CLAUDE.md`
