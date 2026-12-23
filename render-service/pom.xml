@@ -6,7 +6,7 @@
     reportlenz-spring-boot-starter  → auto-configuração para aplicações Spring Boot 4
     reportlenz-app                  → o render-service standalone (starter + main)
 
-  Embarca a JasperReports Library 7.0.7 como DEPENDÊNCIA, sem modificação
+  Embarca a JasperReports Library 7.1.1 como DEPENDÊNCIA, sem modificação
   (fronteira LGPLv3 — ADR-006; matriz modular do ADR-007/nota 004).
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -26,7 +26,7 @@
   <version>0.1.0</version>
   <packaging>pom</packaging>
   <name>ReportLenz · parent</name>
-  <description>Render JRXML 7 contract-first (Push) com a JasperReports Library 7.0.7</description>
+  <description>Render JRXML 7 contract-first (Push) com a JasperReports Library 7.1.1</description>
   <url>https://github.com/edsonmartins/reportlenz</url>
 
   <!-- Metadados exigidos pelo Maven Central (ADR-026 §4) -->
@@ -51,7 +51,7 @@
 
   <properties>
     <java.version>21</java.version>
-    <jasperreports.version>7.0.7</jasperreports.version>
+    <jasperreports.version>7.1.1</jasperreports.version>
 
     <!--
       Publicação no Maven Central: OPT-IN por módulo (como no archflow). O

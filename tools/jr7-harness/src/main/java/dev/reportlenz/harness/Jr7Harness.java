@@ -11,7 +11,7 @@ import net.sf.jasperreports.engine.xml.JRXmlLoader;
 
 /**
  * Gate G1 (ADR-013): valida arquivos .jrxml contra a JasperReports Library
- * 7.0.7 real — load (desserialização Jackson) + compile (verificação de design
+ * 7.1.1 real — load (desserialização Jackson) + compile (verificação de design
  * e compilação de expressões). Sai com código 1 se qualquer arquivo falhar.
  *
  * Uso: Jr7Harness <arquivo.jrxml | diretório> [...]

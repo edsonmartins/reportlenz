@@ -64,7 +64,7 @@ apresenta a aproximação como se fosse o output final.
 
 | Camada | Tecnologia |
 |--------|-----------|
-| Engine de render | JasperReports Library 7.0.7 (LGPLv3) |
+| Engine de render | JasperReports Library 7.1.1 (LGPLv3) |
 | Backend / orquestração | Java 21, Spring Boot 3.x |
 | Núcleo de domínio | TypeScript (headless, framework-agnóstico) |
 | UI do designer | React 18, Mantine v9, Archbase |

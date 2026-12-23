@@ -21,7 +21,7 @@
 ## 1. O que é ReportLenz
 
 Designer web de templates **JRXML, contract-first**, cujo render roda nativamente em Java pela
-**JasperReports Library 7.0.7** embarcada no Spring Boot. Evolui de um fork do `jrxml_web_designer`. O
+**JasperReports Library 7.1.1** (ADR-030) embarcada no Spring Boot. Evolui de um fork do `jrxml_web_designer`. O
 diferencial é a **recusa do modelo Pull** (SQL embutido no relatório) em favor de um **contrato de dados
 declarativo** (Push), preservando LGPD/soberania de dados. Codinome estável: **ReportLenz**.
 
@@ -55,7 +55,7 @@ Estes vêm da Constituição. Violação = trabalho rejeitado, não importa se "
   Não escreva código que conecte o designer ou o serviço de render a um ERP/banco de negócio.
 - **I-7 · Núcleo headless.** `jrxml-core` é **TypeScript puro**: sem `import` de Vue, React ou APIs de DOM.
   Se você precisa de DOM/UI, está no pacote errado — vá para `jrxml-designer-react`.
-- **Dialeto JRXML 7 (ADR-002).** Parser/serializer miram **JRXML 7** (Library 7.0.7). Construções 6.x são
+- **Dialeto JRXML 7 (ADR-002).** Parser/serializer miram **JRXML 7** (Library 7.1.1, ADR-030). Construções 6.x são
   rejeitadas (`LEGACY_DIALECT`). Não use exemplos/tutoriais pré-7.0 como molde (pacotes Java mudaram de nome;
   parsers Digester→Jackson XML).
 - **Fronteira de licença LGPLv3 (ADR-006).** A JasperReports Library é consumida **como dependência**, em
@@ -172,7 +172,7 @@ começar (granularidade session-sized é um princípio, não sugestão).
 ### Serviço de render — Spring Boot (Fase 1 · RFC-003, ADR-007)
 - Matriz Maven **modular**: declare explicitamente `jasperreports`, `jasperreports-pdf`,
   `jasperreports-fonts`, `jasperreports-functions`, `jasperreports-metadata` (PDF e fontes **não** vêm no
-  core no JR7). Valide a lista exata contra o BOM 7.0.7 (§8).
+  core no JR7). Valide a lista exata contra o BOM 7.1.1 (§8).
 - Pipeline: resolver versão → **validar payload contra `inputSchema` (422 se inválido)** → compilar
   (compile cache por `sha256(jrxml)`) → montar datasource Push (`JRBeanCollectionDataSource`/`Map`) →
   fill → export PDF.
@@ -203,8 +203,8 @@ começar (granularidade session-sized é um princípio, não sugestão).
 
 - [ ] Cobre os `#### Scenario:` relevantes do `spec.md` da capability.
 - [ ] **G1 — Dialeto 7 aceito pela Library (ADR-013):** JRXML aceito pelo load da JasperReports Library
-  7.0.7 (harness Java no CI); a validação estrutural TS do `jrxml-core` é a aproximação de design-time.
-  (Não existe XSD oficial da 7.0.7 — ver ADR-013.)
+  7.1.1 (harness Java no CI); a validação estrutural TS do `jrxml-core` é a aproximação de design-time.
+  (Não existe XSD oficial da 7.x — ver ADR-013.)
 - [ ] **G2 — Anti-Pull:** sem `<queryString>` em nenhum caminho.
 - [ ] **G3 — Integridade de expressão:** toda `$F/$P/$V` referencia o contrato.
 - [ ] **G4 — Dialeto:** sem construções 6.x.

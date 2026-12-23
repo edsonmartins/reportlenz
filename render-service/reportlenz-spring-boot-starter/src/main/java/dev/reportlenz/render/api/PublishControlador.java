@@ -13,7 +13,7 @@ import dev.reportlenz.render.publish.VerificadorDeGates;
  * Verificação AUTORITATIVA dos gates de publish (RFC-006 §3, tarefas
  * phase-4/4.1-4.3): o designer avalia G1–G6 em design-time (jrxml-core), mas
  * o veredito final vem do {@link VerificadorDeGates} — G1 é o load+compile
- * pela Library 7.0.7 REAL (ADR-013). G3/G4 são de design-time (modelo/
+ * pela Library 7.1.1 REAL (ADR-013). G3/G4 são de design-time (modelo/
  * dialeto) e chegam aqui embutidos no G1 (a Library recusa o que o dialeto
  * não aceita).
  *

@@ -15,7 +15,7 @@ public sealed class ErroDeRender extends RuntimeException {
         super(mensagem);
     }
 
-    /** JRXML não carrega/não compila no dialeto 7 (Library 7.0.7). */
+    /** JRXML não carrega/não compila no dialeto 7 (Library 7.1.1). */
     public static final class JrxmlInvalido extends ErroDeRender {
         public JrxmlInvalido(String mensagem, Throwable causa) {
             super(mensagem, causa);
