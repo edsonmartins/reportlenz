@@ -42,6 +42,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "avaliar:copiloto": "vitest run -c vitest.avaliacoes.config.ts",
     "build:lib": "vite build -c vite.lib.config.ts && tsc -p tsconfig.lib.json"
   },
   "peerDependencies": {
