@@ -3,7 +3,7 @@
 </h1>
 
 Designer web de relatórios **JRXML 7 contract-first**, com render real pela **JasperReports Library
-7.0.7**. Os dados chegam por **Push**: um contrato declarativo (`inputSchema`) recebe payloads já
+7.1.1**. Os dados chegam por **Push**: um contrato declarativo (`inputSchema`) recebe payloads já
 filtrados pelo backend de domínio, e nunca há SQL embutido no relatório (LGPD, I-2/I-3).
 
 ![Editor do ReportLenz com um DANFE aberto: contrato de dados à esquerda, canvas ao centro e propriedades do código de barras à direita](docs/imagens/editor.png)

@@ -2,7 +2,7 @@
 <!--
   ReportLenz · serviço de render (RFC-003, tarefa phase-1/1.1).
 
-  Embarca a JasperReports Library 7.0.7 como dependência, sem modificação
+  Embarca a JasperReports Library 7.1.1 como dependência, sem modificação
   (fronteira LGPLv3 — ADR-006). Matriz modular do JR7 conforme ADR-007,
   validada contra o Maven Central em 2026-07-09 (nota de design 004):
   PDF e fontes NÃO vêm no core — declarar explicitamente.
@@ -21,7 +21,7 @@
   <artifactId>reportlenz-render-service</artifactId>
   <packaging>jar</packaging>
   <name>ReportLenz · serviço de render</name>
-  <description>Render JRXML contract-first (Push) com JasperReports Library 7.0.7 — preview e batch</description>
+  <description>Render JRXML contract-first (Push) com JasperReports Library 7.1.1 — preview e batch</description>
 
   <dependencies>
     <!-- O render-service standalone É o starter + configuração (ADR-026, dogfooding) -->

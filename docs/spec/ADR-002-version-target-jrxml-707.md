@@ -1,8 +1,13 @@
 # ADR-002 — JRXML 7.0.7 como version target canônico
 
-- **Status:** Accepted
+- **Status:** Accepted, com emenda do ADR-030
 - **Data:** 2026-06-28
-- **Relacionado:** ADR-001, ADR-007, RFC-001
+- **Relacionado:** ADR-001, ADR-007, RFC-001, ADR-030
+
+> **Emenda (ADR-030, 2026-12-23):** a Library embarcada passa a ser a **7.1.1**. O dialeto-alvo
+> continua sendo o JRXML 7. A avaliação de quebras de esquema que a política abaixo exige está no
+> ADR-030: só houve acréscimos (`dpi`, cor de fundo da página), e os 15 modelos do catálogo são aceitos
+> pela 7.1.1, com render idêntico.
 
 ## Contexto
 

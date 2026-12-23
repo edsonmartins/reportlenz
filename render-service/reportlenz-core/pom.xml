@@ -6,7 +6,7 @@
   (ADR-016/021), valida payload contra o inputSchema e verifica gates
   G1/G2/G7/G8. Fachada: dev.reportlenz.render.motor.MotorReportLenz.
 
-  JasperReports Library 7.0.7 é DEPENDÊNCIA, sem modificação (LGPLv3, ADR-006).
+  JasperReports Library 7.1.1 é DEPENDÊNCIA, sem modificação (LGPLv3, ADR-006).
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -27,7 +27,7 @@
     <reportlenz.publish.skip>false</reportlenz.publish.skip>
   </properties>
   <name>ReportLenz · núcleo de render</name>
-  <description>Render JRXML 7 contract-first com JasperReports 7.0.7: G7, filtro de classes, PDF/PNG, gates — sem Spring</description>
+  <description>Render JRXML 7 contract-first com JasperReports 7.1.1: G7, filtro de classes, PDF/PNG, gates — sem Spring</description>
 
   <dependencies>
 

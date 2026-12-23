@@ -32,7 +32,7 @@ public class CompiladorJrxml {
         } catch (JRException | RuntimeException e) {
             // O load Jackson do JR7 lança JacksonRuntimeException (unchecked) para
             // estrutura desconhecida — tratar como JRXML inválido, não como bug nosso.
-            throw new JrxmlInvalido("JRXML não aceito pela Library 7.0.7 (dialeto 7 exigido): " + resumo(e), e);
+            throw new JrxmlInvalido("JRXML não aceito pela Library 7.1.1 (dialeto 7 exigido): " + resumo(e), e);
         }
 
         verificarAntiPull(design, jrxml);

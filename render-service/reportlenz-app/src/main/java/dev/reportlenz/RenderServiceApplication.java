@@ -8,7 +8,7 @@ import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 
 /**
  * Serviço de render do ReportLenz standalone (RFC-003): preview síncrono e
- * batch assíncrono sobre a JasperReports Library 7.0.7, em modo Push (ADR-003).
+ * batch assíncrono sobre a JasperReports Library 7.1.1, em modo Push (ADR-003).
  *
  * Desde o ADR-026 é SÓ o reportlenz-spring-boot-starter + configuração: nada é
  * varrido daqui (scanBasePackages aponta para um pacote vazio) — todo bean vem

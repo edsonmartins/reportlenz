@@ -1,4 +1,4 @@
-# CI do ReportLenz — core (TS), designer (React), harness (Library 7.0.7) e render-service (Spring).
+# CI do ReportLenz — core (TS), designer (React), harness (Library 7.1.1) e render-service (Spring).
 name: CI
 
 on:
@@ -80,9 +80,9 @@ jobs:
       - name: Build (Vite)
         run: pnpm --dir jrxml-designer-react build
 
-  # Gate G1 (ADR-013): JRXML emitido deve ser aceito pela Library 7.0.7 real.
+  # Gate G1 (ADR-013): JRXML emitido deve ser aceito pela Library 7.1.1 real.
   jr7-harness:
-    name: harness · load+compile na Library 7.0.7
+    name: harness · load+compile na Library 7.1.1
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -107,7 +107,7 @@ jobs:
           pnpm --dir jrxml-core build
           pnpm --dir jrxml-core emit:fixtures
 
-      - name: Validar com a Library 7.0.7 (load + compile)
+      - name: Validar com a Library 7.1.1 (load + compile)
         working-directory: tools/jr7-harness
         run: mvn -q -B compile exec:java -Dexec.args="fixtures"
 

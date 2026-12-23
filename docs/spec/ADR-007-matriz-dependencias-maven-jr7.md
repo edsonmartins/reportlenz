@@ -2,7 +2,12 @@
 
 - **Status:** Accepted
 - **Data:** 2026-06-28
-- **Relacionado:** ADR-002, ADR-006, RFC-003
+- **Relacionado:** ADR-002, ADR-006, RFC-003, ADR-030
+
+> **Atualização (ADR-030, 2026-12-23):** a versão passa a ser a **7.1.1**. A matriz em uso tem os 5
+> artefatos abaixo mais o `jasperreports-jdt` e o `jasperreports-barcode4j` (nota 004), todos
+> disponíveis na 7.1.1 com os mesmos nomes. A extensão nova `jasperreports-openpdf` (7.1.0) não é
+> adotada, porque o `jasperreports-pdf` atende. O Jackson 2 fica o do BOM do Spring Boot.
 
 ## Contexto
 

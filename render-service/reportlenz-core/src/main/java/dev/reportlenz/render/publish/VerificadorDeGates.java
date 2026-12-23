@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Verificação autoritativa dos gates de publish (RFC-006 §3, ADR-013):
- * G1 = load+compile pela Library 7.0.7 REAL, G2 = anti-Pull do compilador,
+ * G1 = load+compile pela Library 7.1.1 REAL, G2 = anti-Pull do compilador,
  * G7 = segurança de expressão (ADR-016), G5 = inputSchema aceito como JSON Schema 2020-12, G6 = sha256 recalculado.
  * Usada pelo endpoint de verificação (bloco 4) e pelo publish persistente
  * (bloco 5) — nenhuma versão vira `published` sem `verde=true` daqui.
