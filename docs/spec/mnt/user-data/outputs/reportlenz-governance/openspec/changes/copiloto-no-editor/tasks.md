@@ -22,7 +22,7 @@
 - [x] 4.3 Resumo do relatório aberto para o contexto, com teto de tamanho
 - [x] 4.4 Painel de conversa (streaming, ações aplicadas, parar, Manter / Desfazer o turno, aviso de envio
       ao provedor), ligado por `recursos.assistente`, no lugar do `AssistenteDrawer`
-- [ ] 4.5 Ações rápidas: corrigir erros do checker, sugerir propriedades (só campos vazios), explicar,
+- [x] 4.5 Ações rápidas: corrigir erros do checker, sugerir propriedades (só campos vazios), explicar,
       gerar expressão
 
 ## 5. Testes e documentação (REP-31, REP-32)

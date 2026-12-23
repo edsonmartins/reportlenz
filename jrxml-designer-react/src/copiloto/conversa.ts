@@ -13,11 +13,12 @@
  * erro ou o botão Parar (AbortSignal). Nada aqui salva nem publica.
  */
 import { VERSAO_DO_CATALOGO, resumoDoCatalogo } from '@archbase/reportlenz-jrxml-core';
+import type { ReportTemplate } from '@archbase/reportlenz-jrxml-core';
 import type { StoreApi } from 'zustand/vanilla';
 import type { ClienteDaApi } from '../api/cliente';
 import type { DocumentoState } from '../store/documentoStore';
 import { contextoDoRelatorio } from './contexto';
-import type { ResultadoDeFerramenta } from './ferramentas';
+import type { NomeDaFerramenta, ResultadoDeFerramenta } from './ferramentas';
 import { DECLARACOES_DAS_FERRAMENTAS } from './ferramentas';
 
 // ---------------------------------------------------------------- protocolo
@@ -124,6 +125,13 @@ export interface OpcoesDoTurno {
   mensagem: string;
   sinal?: AbortSignal;
   aoProgresso?: (p: Progresso) => void;
+  /** Subconjunto de ferramentas oferecidas ao modelo (ações rápidas, REP-30); padrão: todas. */
+  ferramentas?: readonly NomeDaFerramenta[];
+  /**
+   * Recusa extra, antes de executar (ex.: "só propriedades vazias"): devolve o motivo ou null. Roda
+   * no navegador, então vale mesmo que o modelo ignore a instrução da ação.
+   */
+  guarda?: (chamada: Chamada, template: ReportTemplate) => string | null;
 }
 
 const MENSAGENS_DE_ERRO: Record<string, string> = {
@@ -157,6 +165,19 @@ function abortado(e: unknown): boolean {
  */
 export async function executarTurno(opcoes: OpcoesDoTurno): Promise<DesfechoDoTurno> {
   const { api, documento, sinal, aoProgresso } = opcoes;
+  const permitidas = opcoes.ferramentas;
+  const executarComGuarda = (chamada: Chamada): ResultadoDeFerramenta => {
+    const st = documento.getState();
+    const fora = permitidas && !(permitidas as readonly string[]).includes(chamada.nome)
+      ? `a ferramenta ${chamada.nome} não está disponível nesta ação (use: ${permitidas.join(', ')})`
+      : null;
+    const motivo = fora ?? (st.template && opcoes.guarda ? opcoes.guarda(chamada, st.template) : null);
+    if (motivo) {
+      const problemas = st.problemas.slice(0, 15).map((p) => ({ codigo: p.code, mensagem: p.message, caminho: p.path }));
+      return { ok: false, erro: motivo, novosProblemas: [], totalDeProblemas: st.problemas.length, problemas };
+    }
+    return st.executarFerramentaDaIa(chamada.nome, chamada.argumentos);
+  };
   const historico: Mensagem[] = [...opcoes.historico, { papel: 'usuario', texto: opcoes.mensagem }];
   const tokens = { entrada: 0, saida: 0 };
   let modelo: string | undefined;
@@ -180,7 +201,7 @@ export async function executarTurno(opcoes: OpcoesDoTurno): Promise<DesfechoDoTu
           contexto,
           catalogo,
           versaoDoCatalogo: VERSAO_DO_CATALOGO,
-          ferramentas: DECLARACOES_DAS_FERRAMENTAS,
+          ferramentas: permitidas ? DECLARACOES_DAS_FERRAMENTAS.filter((d) => permitidas.includes(d.nome)) : DECLARACOES_DAS_FERRAMENTAS,
         }),
         signal: sinal,
       });
@@ -215,7 +236,7 @@ export async function executarTurno(opcoes: OpcoesDoTurno): Promise<DesfechoDoTu
 
       historico.push({ papel: 'assistente', texto, chamadas });
       for (const chamada of chamadas) {
-        const resultado = documento.getState().executarFerramentaDaIa(chamada.nome, chamada.argumentos);
+        const resultado = executarComGuarda(chamada);
         aoProgresso?.({ tipo: 'acao', chamada, resultado });
         historico.push({ papel: 'ferramenta', idDaChamada: chamada.id, resultado: JSON.stringify(resultado) });
       }

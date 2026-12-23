@@ -7,7 +7,6 @@
 import { ActionIcon, Alert, Badge, Button, Divider, Group, Menu, Stack, Tabs, Text, Tooltip } from '@mantine/core';
 import { buildInputSchema, extractContract, serializeJrxml } from '@archbase/reportlenz-jrxml-core';
 import { useState } from 'react';
-import { AssistenteDrawer } from '../assistente/AssistenteDrawer';
 import { PainelDoCopiloto } from '../copiloto/PainelDoCopiloto';
 import { Canvas } from '../canvas/Canvas';
 import { BIBLIOTECA_DE_BLOCOS } from '../blocos/biblioteca';
@@ -168,13 +167,12 @@ function BarraDoCanvas() {
 
 /**
  * Abas da área de trabalho (ADR-024) + comandos globais, visíveis nas duas
- * abas: Assistente, Renderizar (leva à aba Preview), Publicar e sessão.
+ * abas: Copiloto (com o "gerar do zero" dentro), Renderizar (leva à aba Preview), Publicar e sessão.
  */
 function BarraDaAreaDeTrabalho() {
   const instancia = useInstancia();
   const integracao = useIntegracao();
   const { recursos } = integracao;
-  const [assistenteAberto, setAssistenteAberto] = useState(false);
   const [copilotoAberto, setCopilotoAberto] = useState(false);
   const [publishAberto, setPublishAberto] = useState(false);
   const [salvamento, setSalvamento] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -232,13 +230,6 @@ function BarraDaAreaDeTrabalho() {
       </Group>
       <Group gap={8} pb={4} wrap="nowrap">
         {recursos.assistente && (
-          <Tooltip label="Gerar/refinar o relatório descrevendo em português (a saída é um rascunho revisável — RFC-005)">
-            <Button size="compact-xs" color="violet" variant="light" onClick={() => setAssistenteAberto(true)}>
-              ✨ Assistente
-            </Button>
-          </Tooltip>
-        )}
-        {recursos.assistente && (
           <Tooltip label="Conversar com a IA para editar o relatório aberto: ela aplica no canvas, e cada pedido é um passo de desfazer (ADR-029)">
             <Button size="compact-xs" color="violet" variant="light" onClick={() => setCopilotoAberto(true)}>
               💬 Copiloto
@@ -280,7 +271,6 @@ function BarraDaAreaDeTrabalho() {
         )}
         {integracao.acoesExtras}
       </Group>
-      {recursos.assistente && <AssistenteDrawer aberto={assistenteAberto} onFechar={() => setAssistenteAberto(false)} />}
       {recursos.assistente && <PainelDoCopiloto aberto={copilotoAberto} onFechar={() => setCopilotoAberto(false)} />}
       {recursos.publicar && <PublishWizard aberto={publishAberto} onFechar={() => setPublishAberto(false)} />}
     </Group>
