@@ -3,10 +3,10 @@
  * para etiquetas A4 em laser (ADR-011 — térmica fora de escopo). O aviso de
  * estouro compara colunas × largura útil.
  */
-import { Alert, Group, NumberInput, Select, Stack, Text } from '@mantine/core';
-import { datasourceCampo } from '@archbase/reportlenz-jrxml-core';
+import { Alert, ColorInput, Group, NumberInput, Select, Stack, Text } from '@mantine/core';
+import { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA, datasourceCampo } from '@archbase/reportlenz-jrxml-core';
 import { useDocumentoStore } from '../store/documentoStore';
-import { atualizarPagina, definirFonteDeLinhas } from '../store/mutacoes';
+import { atualizarPagina, definirCorDeFundoDaPagina, definirFonteDeLinhas } from '../store/mutacoes';
 import { areaUtil } from '../canvas/geometria';
 
 export function PainelDaPagina() {
@@ -34,7 +34,7 @@ export function PainelDaPagina() {
   return (
     <Stack gap={6} data-testid="painel-da-pagina">
       <Text size="xs" c="dimmed">
-        Medidas em pt (72dpi). Multi-coluna monta grade de etiquetas A4 (laser; térmica está fora de escopo).
+        Medidas em pt (1/72 pol.), qualquer que seja o DPI. Multi-coluna monta grade de etiquetas A4 (laser; térmica está fora de escopo).
       </Text>
 
       <Group gap={6}>
@@ -46,6 +46,32 @@ export function PainelDaPagina() {
         {numero('dir.', pf.rightMargin, (v) => mutarTemplate(atualizarPagina({ rightMargin: v })), 60)}
         {numero('sup.', pf.topMargin, (v) => mutarTemplate(atualizarPagina({ topMargin: v })), 60)}
         {numero('inf.', pf.bottomMargin, (v) => mutarTemplate(atualizarPagina({ bottomMargin: v })), 60)}
+      </Group>
+
+      <Group gap={6} align="flex-end">
+        <NumberInput
+          size="xs"
+          w={88}
+          label="DPI"
+          aria-label="DPI"
+          placeholder="72"
+          description="vazio = 72"
+          min={1}
+          allowDecimal={false}
+          value={pf.dpi ?? ''}
+          onChange={(v) => mutarTemplate(atualizarPagina({ dpi: typeof v === 'number' && v > 0 ? v : undefined }))}
+        />
+        <ColorInput
+          size="xs"
+          w={150}
+          label="Cor de fundo"
+          aria-label="Cor de fundo da página"
+          placeholder="branca"
+          description="JR 7.1.1"
+          format="hex"
+          value={template.properties[PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA] ?? ''}
+          onChange={(v) => mutarTemplate(definirCorDeFundoDaPagina(v.toUpperCase()))}
+        />
       </Group>
 
       <Text size="xs" fw={600}>

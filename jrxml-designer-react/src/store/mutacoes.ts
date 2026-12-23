@@ -18,7 +18,7 @@ import type {
   TableColumn,
   TableElement,
 } from '@archbase/reportlenz-jrxml-core';
-import { eGrupoDeColunas } from '@archbase/reportlenz-jrxml-core';
+import { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA, eGrupoDeColunas } from '@archbase/reportlenz-jrxml-core';
 import type { BlocoReutilizavel } from '../blocos/biblioteca';
 import { mesclarMiniContrato, reescreverElemento } from '../blocos/mesclarContrato';
 import { alturaMinimaDaBanda, chaveDaBanda } from '../canvas/bandas';
@@ -330,6 +330,10 @@ export function atualizarPagina(patch: Partial<PageFormat>) {
     if (pageFormat.printOrder === undefined || pageFormat.printOrder === 'Vertical') {
       delete pageFormat.printOrder;
     }
+    // dpi ausente ou inválido = padrão do engine (72): não vai ao XML.
+    if (pageFormat.dpi === undefined || !(pageFormat.dpi > 0)) {
+      delete pageFormat.dpi;
+    }
     return { ...template, pageFormat };
   };
 }
@@ -378,6 +382,19 @@ export function inserirBloco(
  * Define a fonte de linhas do mestre (3.1): um campo-coleção do contrato
  * (`reportlenz.datasource.campo`) ou registro único (remove a property).
  */
+/** Cor de fundo da página (JR 7.1.1, ADR-030): propriedade do relatório; vazio remove. */
+export function definirCorDeFundoDaPagina(cor: string | undefined) {
+  return (template: ReportTemplate): ReportTemplate => {
+    const properties = { ...template.properties };
+    if (cor === undefined || cor.trim() === '') {
+      delete properties[PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA];
+    } else {
+      properties[PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA] = cor.trim();
+    }
+    return { ...template, properties };
+  };
+}
+
 export function definirFonteDeLinhas(campo: string | undefined) {
   return (template: ReportTemplate): ReportTemplate => {
     const properties = { ...template.properties };

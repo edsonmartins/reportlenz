@@ -3,6 +3,7 @@
  * eixos + folha rolável. As bandas (2.2) e elementos (2.3) entram como filhos
  * da PaginaCanvas.
  */
+import { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA } from '@archbase/reportlenz-jrxml-core';
 import { useEffect } from 'react';
 import { useInstancia, type InstanciaDoDesigner } from '../instancia';
 import { useDocumentoStore } from '../store/documentoStore';
@@ -137,7 +138,13 @@ export function Canvas() {
         >
           Aproximação — a verdade é o render Jasper
         </div>
-        <PaginaCanvas pageFormat={pf} zoom={zoom} mostrarGrid={mostrarGrid} passoGridMm={passoGridMm}>
+        <PaginaCanvas
+          pageFormat={pf}
+          zoom={zoom}
+          mostrarGrid={mostrarGrid}
+          passoGridMm={passoGridMm}
+          corDeFundo={template.properties[PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA]}
+        >
           {faixasDeBandas(template).map((faixa) => (
             <BandaCanvas key={chaveDaBanda(faixa.caminho)} faixa={faixa} pageFormat={pf} zoom={zoom} />
           ))}
