@@ -69,6 +69,7 @@ export {
   propriedadeDoElemento,
   resumoDoCatalogo,
 } from './ia/catalogoParaIa.js';
+export { conferirElemento, conferirObjeto, conferirPropriedade, conferirValor } from './ia/conferirNoCatalogo.js';
 export type {
   CatalogoParaIa,
   DescricaoDeElemento,

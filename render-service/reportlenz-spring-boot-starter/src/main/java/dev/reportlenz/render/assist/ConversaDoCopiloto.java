@@ -32,6 +32,7 @@ public final class ConversaDoCopiloto {
             "adicionar_coluna_tabela",
             "definir_campo",
             "definir_parametro",
+            "definir_variavel",
             "remover_do_contrato",
             "definir_estilo",
             "definir_pagina",

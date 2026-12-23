@@ -17,8 +17,8 @@
 - [x] 3.4 `LimiteDaIa` por turno do usuário; `IA_INDISPONIVEL` antes e depois do início do stream
 
 ## 4. Designer (REP-27, REP-28, REP-29, REP-30)
-- [ ] 4.1 Ferramentas sobre `store/mutacoes.ts`, com recusa do desconhecido e resultado com problemas
-- [ ] 4.2 Turno da IA como um passo de desfazer (agrupar mutações no histórico do store)
+- [x] 4.1 Ferramentas sobre `store/mutacoes.ts`, com recusa do desconhecido e resultado com problemas
+- [x] 4.2 Turno da IA como um passo de desfazer (agrupar mutações no histórico do store)
 - [ ] 4.3 Resumo do relatório aberto para o contexto, com teto de tamanho
 - [ ] 4.4 Painel de conversa (streaming, ações aplicadas, parar, Manter / Desfazer o turno, aviso de envio
       ao provedor), ligado por `recursos.assistente`, no lugar do `AssistenteDrawer`

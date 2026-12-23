@@ -86,7 +86,7 @@ As ferramentas ficam no `jrxml-designer-react`, ao lado das mutações que elas 
 - inserir elemento; definir propriedade e estilo; mover e redimensionar; remover;
 - banda: criar e redimensionar; grupo;
 - coluna de tabela;
-- campo e parâmetro do contrato;
+- campo, parâmetro e variável do contrato (totais e contagens: sem variável o copiloto não monta subtotal);
 - validar o relatório.
 
 Cada ferramenta **recusa** o que não existe no catálogo (REP-25) ou no contrato. O resultado volta como
