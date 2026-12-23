@@ -18,6 +18,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,8 +61,18 @@ class ConversaControladorTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
 
+    /**
+     * Uma permissão por requisição que já voltou do MockMvc. O provedor falso só começa a responder
+     * depois disso: a MockHttpServletResponse não é thread-safe, e a thread da requisição ainda grava
+     * headers (HeaderWriterFilter) ao desmontar os filtros enquanto a thread virtual escreveria o
+     * stream. Na vida real o provedor demora mais que esse retorno, e o Tomcat ignora header depois
+     * do commit.
+     */
+    private static Semaphore devolvidas = new Semaphore(0);
+
     @BeforeEach
     void preparar() {
+        devolvidas = new Semaphore(0);
         token("designer", ConfiguracaoDeSeguranca.DESIGNER);
         token("leitor", "outro-papel");
         when(cliente.config()).thenReturn(new ConfiguracaoDoAssistente(null, "k", "modelo-teste", null, null));
@@ -76,9 +88,11 @@ class ConversaControladorTest {
     }
 
     private ResultActions pedir(String token, Object corpo) throws Exception {
-        return mvc.perform(post("/assist/conversa").header("Authorization", "Bearer " + token)
+        ResultActions acoes = mvc.perform(post("/assist/conversa").header("Authorization", "Bearer " + token)
                 .contentType(MediaType.APPLICATION_JSON).accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(corpo)));
+        devolvidas.release();
+        return acoes;
     }
 
     /** Espera o stream terminar e devolve o corpo SSE. */
@@ -103,13 +117,25 @@ class ConversaControladorTest {
     }
 
     private static Stream<String> respostaComFerramenta(String argumentos) {
-        return Stream.of(
+        Stream<String> espera = Stream.of(": aguardando").peek(l -> aguardarDevolucao());
+        return Stream.concat(espera, Stream.of(
                 "data: {\"choices\":[{\"delta\":{\"content\":\"Inserindo o título.\"}}]}",
                 "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c1\",\"function\":"
                         + "{\"name\":\"inserir_elemento\",\"arguments\":" + json(argumentos) + "}}]}}]}",
                 "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}],"
                         + "\"usage\":{\"prompt_tokens\":900,\"completion_tokens\":40}}",
-                "data: [DONE]");
+                "data: [DONE]"));
+    }
+
+    private static void aguardarDevolucao() {
+        try {
+            if (!devolvidas.tryAcquire(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("a requisição não voltou do MockMvc em 5s");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
     }
 
     private static String json(String texto) {
