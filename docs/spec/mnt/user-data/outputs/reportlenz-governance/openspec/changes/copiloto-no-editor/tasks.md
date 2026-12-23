@@ -4,9 +4,9 @@
 - [x] 1.1 ADR-029, emenda à RFC-005 (§8) e esta change (REP-24). ADR aceito pelo usuário em 2026-12-23
 
 ## 2. Catálogo (REP-25)
-- [ ] 2.1 Catálogo de elementos, propriedades, tipos, enums e bandas gerado do modelo do `jrxml-core`, com
+- [x] 2.1 Catálogo de elementos, propriedades, tipos, enums e bandas gerado do modelo do `jrxml-core`, com
       hash de versão e sem campos só de UI
-- [ ] 2.2 Teste que quebra quando um `kind` ou propriedade do modelo fica fora do catálogo
+- [x] 2.2 Teste que quebra quando um `kind` ou propriedade do modelo fica fora do catálogo
 
 ## 3. Starter (REP-26)
 - [ ] 3.1 `ClienteDeInferencia` com `tools` e `stream: true` (OpenAI-compatível); erro claro para modelo
