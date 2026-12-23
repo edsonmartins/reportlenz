@@ -1,7 +1,7 @@
 # Tasks — copiloto-no-editor (Jira: REP-23)
 
 ## 1. Decisão
-- [x] 1.1 ADR-029, emenda à RFC-005 (§8) e esta change (REP-24). Pendente: aceite do usuário (ADR em Proposed)
+- [x] 1.1 ADR-029, emenda à RFC-005 (§8) e esta change (REP-24). ADR aceito pelo usuário em 2026-12-23
 
 ## 2. Catálogo (REP-25)
 - [ ] 2.1 Catálogo de elementos, propriedades, tipos, enums e bandas gerado do modelo do `jrxml-core`, com

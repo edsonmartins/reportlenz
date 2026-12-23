@@ -1,6 +1,6 @@
 # ADR-029 — Copiloto de IA no editor: conversa que monta e corrige o relatório aberto
 
-- **Status:** Proposed (aguarda decisão do usuário: emenda a escolha registrada no ADR-014)
+- **Status:** Accepted (decisão do usuário em 2026-12-23; emenda o ADR-014 §4)
 - **Data:** 2026-12-23
 - **Relacionado:** ADR-014 (emendado no §4), ADR-010, ADR-003 (Push), ADR-016 (sandbox), ADR-017/MatrizDePapeis
   (papéis), ADR-018 §3 (`LimiteDaIa`), ADR-025 (componente React), ADR-026 (starter), RFC-005 (emendada)
