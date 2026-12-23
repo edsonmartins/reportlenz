@@ -73,3 +73,20 @@ describe('copiloto · contexto do relatório', () => {
     expect(apertado.texto).toMatch(/contexto cortado no teto/);
   });
 });
+
+describe('copiloto · contexto marca o que o turno fez', () => {
+  it('elemento e declaração criados no turno saem com a marca; o resto não', () => {
+    const antes = fatura();
+    let t = executarFerramenta(antes, 'definir_variavel', JSON.stringify({ nome: 'sub', tipo: 'decimal', calculo: 'Sum', expressao: '$F{total}' })).template;
+    t = executarFerramenta(t, 'inserir_elemento', JSON.stringify({
+      banda: 'title',
+      elemento_json: JSON.stringify({ kind: 'staticText', bounds: { x: 0, y: 0, width: 50, height: 10 }, text: 'novo' }),
+    })).template;
+    const texto = contextoDoRelatorio(t, { antesDoTurno: antes }).texto;
+    expect(texto).toMatch(/title\/3 staticText .*text="novo" \[seu, neste turno\]$/m);
+    expect(texto).toMatch(/sub:decimal Sum de "\$F\{total\}" \[seu, neste turno\]/);
+    expect(texto).toMatch(/title\/0 textField .*\$P\{titulo\}"$/m);
+    expect(texto.match(/\[seu, neste turno\]/g)).toHaveLength(2);
+    expect(contextoDoRelatorio(t).texto).not.toContain('[seu, neste turno]');
+  });
+});

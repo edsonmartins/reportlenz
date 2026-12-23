@@ -8,6 +8,7 @@ import { ActionIcon, Alert, Badge, Button, Divider, Group, Menu, Stack, Tabs, Te
 import { buildInputSchema, extractContract, serializeJrxml } from '@archbase/reportlenz-jrxml-core';
 import { useState } from 'react';
 import { AssistenteDrawer } from '../assistente/AssistenteDrawer';
+import { PainelDoCopiloto } from '../copiloto/PainelDoCopiloto';
 import { Canvas } from '../canvas/Canvas';
 import { BIBLIOTECA_DE_BLOCOS } from '../blocos/biblioteca';
 import { PRESETS_DE_ELEMENTO } from '../palette/inserir';
@@ -174,6 +175,7 @@ function BarraDaAreaDeTrabalho() {
   const integracao = useIntegracao();
   const { recursos } = integracao;
   const [assistenteAberto, setAssistenteAberto] = useState(false);
+  const [copilotoAberto, setCopilotoAberto] = useState(false);
   const [publishAberto, setPublishAberto] = useState(false);
   const [salvamento, setSalvamento] = useState<{ ok: boolean; texto: string } | null>(null);
   const aba = usePreviewStore((s) => s.aba);
@@ -236,6 +238,13 @@ function BarraDaAreaDeTrabalho() {
             </Button>
           </Tooltip>
         )}
+        {recursos.assistente && (
+          <Tooltip label="Conversar com a IA para editar o relatório aberto: ela aplica no canvas, e cada pedido é um passo de desfazer (ADR-029)">
+            <Button size="compact-xs" color="violet" variant="light" onClick={() => setCopilotoAberto(true)}>
+              💬 Copiloto
+            </Button>
+          </Tooltip>
+        )}
         <Tooltip label="Render REAL pelo engine JasperReports (a verdade; o canvas é aproximação) — abre a aba Preview">
           <Button
             size="compact-xs"
@@ -272,6 +281,7 @@ function BarraDaAreaDeTrabalho() {
         {integracao.acoesExtras}
       </Group>
       {recursos.assistente && <AssistenteDrawer aberto={assistenteAberto} onFechar={() => setAssistenteAberto(false)} />}
+      {recursos.assistente && <PainelDoCopiloto aberto={copilotoAberto} onFechar={() => setCopilotoAberto(false)} />}
       {recursos.publicar && <PublishWizard aberto={publishAberto} onFechar={() => setPublishAberto(false)} />}
     </Group>
   );

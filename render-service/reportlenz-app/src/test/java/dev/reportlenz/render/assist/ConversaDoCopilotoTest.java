@@ -77,14 +77,19 @@ class ConversaDoCopilotoTest {
                 pedido(List.of(usuario("põe um título"), chamou("c1"), resultado("c1"))), cerca, json);
         String sistema = (String) ms.getFirst().get("content");
         assertThat(sistema).contains("PROIBIDO").contains("queryString")
-                .contains(cerca.abertura("catalogo")).contains(cerca.abertura("relatorio_aberto"))
-                .contains("BANDAS: detail h=20").contains(cerca.nonce());
+                .contains(cerca.abertura("catalogo")).contains(cerca.nonce())
+                .doesNotContain(cerca.abertura("relatorio_aberto"));
         assertThat(ms.get(1)).containsEntry("role", "user").containsEntry("content", "põe um título");
         @SuppressWarnings("unchecked")
         var chamadas = (List<Map<String, Object>>) ms.get(2).get("tool_calls");
         assertThat(chamadas.getFirst()).containsEntry("id", "c1").containsEntry("type", "function");
         assertThat(ms.get(3)).containsEntry("role", "tool").containsEntry("tool_call_id", "c1");
         assertThat((String) ms.get(3).get("content")).startsWith(cerca.abertura("resultado_de_ferramenta"));
+        // O estado atual vem por último, depois dos resultados de ferramenta, e cercado.
+        assertThat(ms).hasSize(5);
+        assertThat(ms.get(4)).containsEntry("role", "user");
+        assertThat((String) ms.get(4).get("content")).contains("Estado ATUAL")
+                .contains(cerca.abertura("relatorio_aberto")).contains("BANDAS: detail h=20");
     }
 
     @Test

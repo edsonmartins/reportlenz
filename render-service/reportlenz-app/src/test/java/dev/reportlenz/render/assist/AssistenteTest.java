@@ -57,7 +57,7 @@ class AssistenteTest {
                 .gerarTemplate(new GerarTemplateRequest("fatura simples", Map.of(), null));
         assertThat(r.template().get("name")).isEqualTo("fatura_ia");
         assertThat(r.observacoes()).isEqualTo("esqueleto inicial");
-        assertThat(r.modelo()).isEqualTo("google/gemini-2.5-flash"); // default ADR-014 (spike 1.1)
+        assertThat(r.modelo()).isEqualTo("google/gemini-3.8-flash"); // default ADR-014 (spike 1.1)
     }
 
     @Test

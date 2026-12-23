@@ -18,7 +18,7 @@ public record ConfiguracaoDoAssistente(String baseUrl, String apiKey, String mod
     @ConstructorBinding
     public ConfiguracaoDoAssistente {
         if (baseUrl == null || baseUrl.isBlank()) baseUrl = "https://openrouter.ai/api/v1";
-        if (model == null || model.isBlank()) model = "google/gemini-2.5-flash";
+        if (model == null || model.isBlank()) model = "google/gemini-3.8-flash";
         if (temperature == null) temperature = 0.2;
         // Um ReportTemplate JSON completo passa fácil de 2k tokens — sem teto
         // explícito o default do provedor TRUNCA e o JSON quebra (achado do
