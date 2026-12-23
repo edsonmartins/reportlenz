@@ -131,8 +131,7 @@ public final class ConversaDoCopiloto {
         String contexto = pedido.contexto() == null ? ""
                 : pedido.contexto() instanceof String s ? s : json.writeValueAsString(pedido.contexto());
         String sistema = PromptDoCopiloto.sistema(cerca.nonce())
-                + "\n\n" + cerca.cercar("catalogo", pedido.catalogo())
-                + "\n\n" + cerca.cercar("relatorio_aberto", contexto);
+                + "\n\n" + cerca.cercar("catalogo", pedido.catalogo());
         saida.add(Map.of("role", "system", "content", sistema));
         for (Mensagem m : pedido.mensagens()) {
             switch (m.papel()) {
@@ -157,6 +156,12 @@ public final class ConversaDoCopiloto {
                         "content", cerca.cercar("resultado_de_ferramenta", m.resultado())));
             }
         }
+        // O estado ATUAL vai por último, depois dos resultados de ferramenta: no sistema (antes do
+        // histórico) os modelos o liam como o estado de antes do turno e tomavam as próprias
+        // inserções por duplicatas (teste ao vivo com Haiku e DeepSeek, REP-29).
+        saida.add(Map.of("role", "user", "content",
+                "Estado ATUAL do relatório aberto, já com tudo o que as ferramentas acima aplicaram:\n\n"
+                        + cerca.cercar("relatorio_aberto", contexto)));
         return saida;
     }
 

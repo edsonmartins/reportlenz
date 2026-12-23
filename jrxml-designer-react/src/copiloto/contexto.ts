@@ -38,6 +38,13 @@ export interface OpcoesDoContexto {
   selecao?: CaminhoDeElemento[];
   problemas?: ParseError[];
   teto?: number;
+  /**
+   * Documento no início do turno da IA. Com ele, o que o turno criou ou alterou sai marcado
+   * `[seu, neste turno]`: sem a marca, modelos tomavam as próprias inserções por elementos que
+   * já existiam (teste ao vivo, REP-29). Usa identidade de objeto: as mutações do store só trocam
+   * o que mudou.
+   */
+  antesDoTurno?: ReportTemplate;
 }
 
 export interface Contexto {
@@ -155,10 +162,23 @@ export function bandasEmOrdem(template: ReportTemplate): Array<{ caminho: Caminh
   return lista.filter((b): b is { caminho: CaminhoDeBanda; banda: Band } => b.banda !== undefined);
 }
 
+/** Objetos do documento (elementos, declarações, estilos, grupos), para comparar por identidade. */
+function objetosDe(t: ReportTemplate): Set<object> {
+  const s = new Set<object>();
+  for (const { banda } of bandasEmOrdem(t)) banda.elements.forEach((e) => s.add(e));
+  const c = t.dataContract;
+  [...c.fields, ...c.fields.flatMap((f) => f.itemFields ?? []), ...c.parameters, ...c.variables, ...t.styles, ...t.bands.groups].forEach((o) => s.add(o));
+  return s;
+}
+
+export const MARCA_DO_TURNO = ' [seu, neste turno]';
+
 function montar(template: ReportTemplate, opcoes: OpcoesDoContexto, resumir: (chave: string) => boolean): string {
+  const antes = opcoes.antesDoTurno ? objetosDe(opcoes.antesDoTurno) : null;
+  const marca = (o: object): string => (antes && !antes.has(o) ? MARCA_DO_TURNO : '');
   const p = template.pageFormat;
   const linhas: string[] = [];
-  linhas.push(`RELATÓRIO ${template.name}`);
+  linhas.push(`RELATÓRIO ${template.name} — estado ATUAL (já inclui o que as ferramentas aplicaram neste turno)`);
   linhas.push(
     `PÁGINA ${p.pageWidth}×${p.pageHeight} ${p.orientation === 'Landscape' ? 'paisagem' : 'retrato'}; margens esq=${p.leftMargin} dir=${p.rightMargin} topo=${p.topMargin} base=${p.bottomMargin}; ` +
       `colunas ${p.columnCount}×${p.columnWidth} espaço=${p.columnSpacing}${p.printOrder ? ` ordem=${p.printOrder}` : ''}`,
@@ -170,20 +190,20 @@ function montar(template: ReportTemplate, opcoes: OpcoesDoContexto, resumir: (ch
   for (const s of template.styles) {
     const extras = propriedades(s, ['name']);
     const cond = s.conditionalStyles?.length ? [`condicionais=${s.conditionalStyles.map((c) => curto(c.conditionExpression)).join(', ')}`] : [];
-    linhas.push(`  ${s.name}${extras.length + cond.length ? ` ${[...extras, ...cond].join(' ')}` : ''}`);
+    linhas.push(`  ${s.name}${extras.length + cond.length ? ` ${[...extras, ...cond].join(' ')}` : ''}${marca(s)}`);
   }
 
   const c = template.dataContract;
   linhas.push('CONTRATO');
-  linhas.push(`  fields: ${c.fields.map(campo).join('; ') || '(nenhum)'}`);
-  linhas.push(`  parameters: ${c.parameters.map((x) => `${x.name}:${x.type}${x.required ? ' obrigatório' : ''}${x.defaultValueExpression ? ` padrão=${curto(x.defaultValueExpression)}` : ''}`).join('; ') || '(nenhum)'}`);
-  linhas.push(`  variables: ${c.variables.map((v) => `${v.name}:${v.type} ${v.calculation}${v.expression ? ` de ${curto(v.expression)}` : ''}${v.resetType ? ` zera=${v.resetType}${v.resetGroup ? `:${v.resetGroup}` : ''}` : ''}`).join('; ') || '(nenhuma)'}`);
+  linhas.push(`  fields: ${c.fields.map((f) => campo(f) + marca(f)).join('; ') || '(nenhum)'}`);
+  linhas.push(`  parameters: ${c.parameters.map((x) => `${x.name}:${x.type}${x.required ? ' obrigatório' : ''}${x.defaultValueExpression ? ` padrão=${curto(x.defaultValueExpression)}` : ''}${marca(x)}`).join('; ') || '(nenhum)'}`);
+  linhas.push(`  variables: ${c.variables.map((v) => `${v.name}:${v.type} ${v.calculation}${v.expression ? ` de ${curto(v.expression)}` : ''}${v.resetType ? ` zera=${v.resetType}${v.resetGroup ? `:${v.resetGroup}` : ''}` : ''}${marca(v)}`).join('; ') || '(nenhuma)'}`);
 
   if (template.bands.groups.length > 0) {
     linhas.push('GRUPOS');
     for (const g of template.bands.groups) {
       const partes = [g.header ? 'cabeçalho' : '', g.footer ? 'rodapé' : '', g.startNewPage ? 'página nova' : ''].filter(Boolean);
-      linhas.push(`  ${g.name} quebra ${curto(g.expression)}${partes.length ? ` (${partes.join(', ')})` : ''}`);
+      linhas.push(`  ${g.name} quebra ${curto(g.expression)}${partes.length ? ` (${partes.join(', ')})` : ''}${marca(g)}`);
     }
   }
 
@@ -195,7 +215,10 @@ function montar(template: ReportTemplate, opcoes: OpcoesDoContexto, resumir: (ch
       continue;
     }
     linhas.push(`${cabecalhoDaBanda(chave, banda)}${banda.elements.length === 0 ? ' (vazia)' : ''}`);
-    banda.elements.forEach((el, indice) => linhas.push(...linhasDoElemento(el, chaveDoCaminho({ banda: caminho, indice }), '    ')));
+    banda.elements.forEach((el, indice) => {
+      const [primeira = '', ...resto] = linhasDoElemento(el, chaveDoCaminho({ banda: caminho, indice }), '    ');
+      linhas.push(primeira + marca(el), ...resto);
+    });
   }
 
   const selecao = opcoes.selecao ?? [];

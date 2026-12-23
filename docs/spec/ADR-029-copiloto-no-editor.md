@@ -127,8 +127,18 @@ tamanho, o cliente corta os detalhes das bandas fora da seleção.
 
 O `ClienteDeInferencia` ganha `tools` e `stream: true`. A configuração continua em `reportlenz.assist.*`,
 com OpenRouter por padrão e endpoint local opcional (ADR-010/014). O modelo precisa suportar function
-calling; sem esse suporte, o erro de configuração aparece na primeira chamada. Raciocínio desligado,
-como no spike da Fase 4. O modelo padrão é revisto nos evals (REP-31).
+calling; sem esse suporte, o erro de configuração aparece na primeira chamada. O modelo padrão é revisto
+nos evals (REP-31).
+
+**Revisão de 2026-12-23 (teste ao vivo do REP-29):**
+- O `google/gemini-2.5-flash` saiu do OpenRouter (404). O padrão passou a ser `google/gemini-3.8-flash`, que
+  acertou todos os pedidos do teste, com o menor gasto de tokens. O `deepseek/deepseek-v4.1-flash` também
+  acertou; o `anthropic/claude-haiku-5.5` às vezes refaz o próprio trabalho.
+- Os modelos atuais recusam raciocínio desligado ("Reasoning is mandatory"). O cliente passou a pedir
+  `reasoning: {effort: low, exclude: true}`, o que vale também para os endpoints da Fase 4.
+- O estado atual do relatório vai na **última** mensagem, depois dos resultados de ferramenta, e não no
+  sistema. O que o turno criou ou alterou vem marcado `[seu, neste turno]`. Sem isso, os modelos tomavam as
+  próprias inserções por elementos que já existiam e os removiam ou duplicavam.
 
 ### D8. Limites, erros e papéis
 

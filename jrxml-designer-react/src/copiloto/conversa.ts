@@ -167,7 +167,11 @@ export async function executarTurno(opcoes: OpcoesDoTurno): Promise<DesfechoDoTu
       if (sinal?.aborted) return { motivo: 'parado', historico, mudou: documento.getState().encerrarTurnoDaIa(), tokens, modelo };
       const estado = documento.getState();
       if (!estado.template) throw new ErroDoCopiloto('SEM_DOCUMENTO', 'Nenhum relatório aberto.');
-      const contexto = contextoDoRelatorio(estado.template, { selecao: estado.selecao, problemas: estado.problemas }).texto;
+      const contexto = contextoDoRelatorio(estado.template, {
+        selecao: estado.selecao,
+        problemas: estado.problemas,
+        antesDoTurno: estado.turnoDaIa?.snapshotInicial,
+      }).texto;
       const resposta = await api('/assist/conversa', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' },

@@ -34,6 +34,14 @@ import tools.jackson.databind.json.JsonMapper;
 @RecursoAssistente
 public class ClienteDeInferencia {
 
+    /**
+     * Raciocínio no mínimo, e fora da resposta. O spike 1.1 desligava (`enabled: false`) porque os tokens de
+     * raciocínio consomem o `max_tokens` e truncavam o JSON; mas os modelos atuais do OpenRouter recusam
+     * raciocínio desligado ("Reasoning is mandatory", HTTP 400). `effort: low` mantém o gasto pequeno, e
+     * modelos sem raciocínio ignoram o campo.
+     */
+    static final Map<String, Object> RACIOCINIO = Map.of("effort", "low", "exclude", true);
+
     private final ConfiguracaoDoAssistente config;
     private final RestClient http;
     private final HttpClient httpDeStream = HttpClient.newBuilder()
@@ -65,7 +73,7 @@ public class ClienteDeInferencia {
         corpo.put("max_tokens", config.maxTokens());
         corpo.put("stream", true);
         corpo.put("stream_options", Map.of("include_usage", true));
-        corpo.put("reasoning", Map.of("enabled", false));
+        corpo.put("reasoning", RACIOCINIO);
         corpo.put("messages", mensagens);
         if (!ferramentas.isEmpty()) {
             corpo.put("tools", ferramentas);
@@ -121,9 +129,7 @@ public class ClienteDeInferencia {
                 "max_tokens", config.maxTokens(),
                 // Saída SEMPRE JSON (spike 1.1: sem isso o modelo intercala prosa).
                 "response_format", Map.of("type", "json_object"),
-                // Reasoning desligado (spike 1.1): em modelos com thinking os
-                // tokens de raciocínio consomem o max_tokens e TRUNCAM o JSON.
-                "reasoning", Map.of("enabled", false),
+                "reasoning", RACIOCINIO,
                 "messages", List.of(
                         Map.of("role", "system", "content", sistema),
                         Map.of("role", "user", "content", usuario)));
