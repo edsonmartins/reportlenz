@@ -28,6 +28,6 @@
 ## 5. Testes e documentação (REP-31, REP-32)
 - [x] 5.1 Starter: loop com modelo falso (iterações, limite, cerca, chave ausente, nome de ferramenta fora da lista)
 - [x] 5.2 Designer: ferramentas (recusa, desfazer por turno) e painel
-- [ ] 5.3 E2E Playwright com provedor de IA simulado
-- [ ] 5.4 Evals ao vivo opcionais (`OPENROUTER_API_KEY`) sobre cenários do ADR-022, com comparação de modelos e limiar de aceite
+- [x] 5.3 E2E Playwright com provedor de IA simulado
+- [x] 5.4 Evals ao vivo opcionais (`OPENROUTER_API_KEY`) sobre cenários do ADR-022, com comparação de modelos e limiar de aceite
 - [ ] 5.5 README do designer e do starter, e `docs/CLAUDE.md`

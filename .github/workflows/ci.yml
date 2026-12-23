@@ -238,9 +238,12 @@ jobs:
               -e "s/troque-segredo-batch/bt-$(r 12)/" -e "s/troque-designer/Ds-$(r 6)/" \
               -e "s/troque-publicador/Pb-$(r 6)/" deploy/.env.exemplo > deploy/.env
           ! grep -E '=troque-' deploy/.env
+          # Copiloto (ADR-029): o E2E usa o provedor de IA simulado (profile e2e), nunca um real.
+          sed -i -e "s|^OPENROUTER_API_KEY=.*|OPENROUTER_API_KEY=e2e-simulada|" deploy/.env
+          echo "REPORTLENZ_LLM_BASE_URL=http://ia-simulada:8099/v1" >> deploy/.env
 
       - name: Subir o ambiente (build das imagens + healthchecks)
-        run: docker compose -f deploy/docker-compose.homologacao.yml --env-file deploy/.env up -d --build --wait --wait-timeout 600
+        run: docker compose -f deploy/docker-compose.homologacao.yml --env-file deploy/.env --profile e2e up -d --build --wait --wait-timeout 600
 
       - name: E2E da API (tokens reais)
         run: deploy/e2e-homologacao.sh deploy/.env
@@ -283,8 +286,8 @@ jobs:
 
       - name: Logs do ambiente (falha)
         if: failure()
-        run: docker compose -f deploy/docker-compose.homologacao.yml --env-file deploy/.env logs --no-color --tail 300
+        run: docker compose -f deploy/docker-compose.homologacao.yml --env-file deploy/.env --profile e2e logs --no-color --tail 300
 
       - name: Derrubar o ambiente
         if: always()
-        run: docker compose -f deploy/docker-compose.homologacao.yml --env-file deploy/.env down -v
+        run: docker compose -f deploy/docker-compose.homologacao.yml --env-file deploy/.env --profile e2e down -v

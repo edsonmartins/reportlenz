@@ -100,6 +100,8 @@ services:
       REPORTLENZ_OIDC_JWK_SET_URI: http://keycloak:8080/realms/reportlenz/protocol/openid-connect/certs
       REPORTLENZ_OIDC_CLIENT_ID: reportlenz
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      # ADR-014: provedor OpenAI-compatível. O E2E aponta para o ia-simulada (profile e2e).
+      REPORTLENZ_LLM_BASE_URL: ${REPORTLENZ_LLM_BASE_URL:-https://openrouter.ai/api/v1}
       REPORTLENZ_RECURSOS_URLS_PERMITIDAS: ${REPORTLENZ_RECURSOS_URLS_PERMITIDAS:-}
       # ADR-025 §4: origens das aplicações que embutem o designer com apiBaseUrl de outra origem.
       REPORTLENZ_CORS_ORIGENS: ${REPORTLENZ_CORS_ORIGENS:-}
@@ -116,6 +118,20 @@ services:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+
+  # Provedor de IA simulado do E2E do copiloto (ADR-029, copiloto-no-editor/5.3): só sobe com
+  # `--profile e2e`; o render-service fala com ele por REPORTLENZ_LLM_BASE_URL=http://ia-simulada:8099/v1.
+  ia-simulada:
+    image: node:24-alpine
+    profiles: [e2e]
+    command: ["node", "/app/servidor.mjs"]
+    volumes:
+      - ./ia-simulada:/app:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8099/saude"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   designer:
     image: reportlenz-designer:homolog
