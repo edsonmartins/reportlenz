@@ -57,7 +57,9 @@ function renderApp() {
 }
 
 function gerarComDescricao(descricao: string) {
-  fireEvent.click(screen.getByRole('button', { name: '✨ Assistente' }));
+  // O "gerar do zero" abre de dentro do painel do copiloto (ADR-029 D9).
+  fireEvent.click(screen.getByRole('button', { name: '💬 Copiloto' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Gerar do zero…' }));
   fireEvent.change(screen.getByLabelText('Descrição do relatório'), { target: { value: descricao } });
   fireEvent.click(screen.getByRole('button', { name: 'Gerar rascunho' }));
 }

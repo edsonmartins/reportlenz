@@ -6,12 +6,15 @@
  * botão Parar, e ao fim do turno "Manter" / "Desfazer o turno" — o turno
  * inteiro é um passo de desfazer (REP-27). Nada aqui salva nem publica.
  */
-import { Alert, Badge, Button, Drawer, Group, Paper, ScrollArea, Stack, Text, Textarea } from '@mantine/core';
+import { Alert, Badge, Button, Drawer, Group, Paper, ScrollArea, Stack, Text, Textarea, Tooltip } from '@mantine/core';
 import { useRef, useState } from 'react';
 import { useInstancia } from '../instancia';
 import { useDocumentoStore } from '../store/documentoStore';
 import type { Chamada, DesfechoDoTurno, Mensagem } from './conversa';
 import { ErroDoCopiloto, executarTurno } from './conversa';
+import type { AcaoRapida, EstadoParaAcoes, PedidoDaAcao } from './acoesRapidas';
+import { ACOES_RAPIDAS } from './acoesRapidas';
+import { AssistenteDrawer } from '../assistente/AssistenteDrawer';
 import type { ResultadoDeFerramenta } from './ferramentas';
 
 interface Acao {
@@ -74,8 +77,13 @@ export function PainelDoCopiloto({ aberto, onFechar }: { aberto: boolean; onFech
   const [historico, setHistorico] = useState<Mensagem[]>([]);
   const [rodando, setRodando] = useState(false);
   const [desfecho, setDesfecho] = useState<DesfechoDoTurno | null>(null);
+  const [acaoPendente, setAcaoPendente] = useState<AcaoRapida | null>(null);
+  const [assistenteAberto, setAssistenteAberto] = useState(false);
   const controle = useRef<AbortController | null>(null);
   const temDocumento = useDocumentoStore((s) => s.template !== null);
+  // Re-render quando seleção ou problemas mudam (disponibilidade das ações).
+  useDocumentoStore((s) => s.selecao);
+  useDocumentoStore((s) => s.problemas);
 
   /** Atualiza o último item do assistente (cria se preciso). */
   const noAssistente = (mudar: (item: Extract<Item, { tipo: 'assistente' }>) => Extract<Item, { tipo: 'assistente' }>) => {
@@ -86,12 +94,27 @@ export function PainelDoCopiloto({ aberto, onFechar }: { aberto: boolean; onFech
     });
   };
 
-  const enviar = async () => {
-    const texto = mensagem.trim();
-    if (!texto || rodando) return;
-    setMensagem('');
+  /** Estado do documento para as ações rápidas (lido na hora do clique). */
+  const estadoParaAcoes = (): EstadoParaAcoes | null => {
+    const { template, selecao, problemas } = instancia.documento.getState();
+    return template ? { template, selecao, problemas } : null;
+  };
+
+  /** Envia um pedido: o texto digitado, a ação de expressão pendente ou uma ação rápida. */
+  const enviar = async (pedidoPronto?: PedidoDaAcao) => {
+    if (rodando) return;
+    let pedido = pedidoPronto;
+    if (!pedido) {
+      const texto = mensagem.trim();
+      if (!texto) return;
+      const estado = estadoParaAcoes();
+      pedido = acaoPendente && estado ? acaoPendente.montar(estado, texto) : { mensagem: texto, resumo: texto };
+      setMensagem('');
+      setAcaoPendente(null);
+    }
+    const { resumo } = pedido;
     setDesfecho(null);
-    setItens((atual) => [...atual, { tipo: 'usuario', texto }, { tipo: 'assistente', texto: '', acoes: [] }]);
+    setItens((atual) => [...atual, { tipo: 'usuario', texto: resumo }, { tipo: 'assistente', texto: '', acoes: [] }]);
     setRodando(true);
     const ac = new AbortController();
     controle.current = ac;
@@ -100,7 +123,9 @@ export function PainelDoCopiloto({ aberto, onFechar }: { aberto: boolean; onFech
         api: instancia.api,
         documento: instancia.documento,
         historico,
-        mensagem: texto,
+        mensagem: pedido.mensagem,
+        ferramentas: pedido.ferramentas,
+        guarda: pedido.guarda,
         sinal: ac.signal,
         aoProgresso: (p) => {
           if (p.tipo === 'texto') noAssistente((it) => ({ ...it, texto: it.texto + p.texto }));
@@ -213,9 +238,42 @@ export function PainelDoCopiloto({ aberto, onFechar }: { aberto: boolean; onFech
           </Group>
         )}
 
+        <Group gap={4} data-testid="copiloto-acoes-rapidas">
+          {ACOES_RAPIDAS.map((acao) => {
+            const estado = estadoParaAcoes();
+            const motivo = estado ? acao.indisponivel(estado) : 'nenhum relatório aberto';
+            return (
+              <Tooltip key={acao.id} label={motivo ? `${acao.dica} (${motivo})` : acao.dica} multiline w={260}>
+                <Button
+                  size="compact-xs"
+                  variant={acaoPendente?.id === acao.id ? 'filled' : 'default'}
+                  disabled={rodando || motivo !== null}
+                  onClick={() => {
+                    if (!estado) return;
+                    if (acao.pedeTexto) {
+                      setAcaoPendente(acaoPendente?.id === acao.id ? null : acao);
+                      return;
+                    }
+                    void enviar(acao.montar(estado));
+                  }}
+                >
+                  {acao.rotulo}
+                </Button>
+              </Tooltip>
+            );
+          })}
+        </Group>
+        {acaoPendente && (
+          <Text size="xs" c="violet" data-testid="copiloto-acao-pendente">
+            {acaoPendente.rotulo}: descreva abaixo o valor que o elemento selecionado deve mostrar.
+          </Text>
+        )}
+
         <Textarea
           aria-label="Mensagem ao copiloto"
-          placeholder="ex.: põe um subtotal por categoria no rodapé do grupo"
+          placeholder={
+            acaoPendente ? 'ex.: nome do cliente em maiúsculas, ou "—" quando vazio' : 'ex.: põe um subtotal por categoria no rodapé do grupo'
+          }
           rows={3}
           disabled={!temDocumento}
           value={mensagem}
@@ -228,9 +286,16 @@ export function PainelDoCopiloto({ aberto, onFechar }: { aberto: boolean; onFech
           }}
         />
         <Group gap={6} justify="space-between">
-          <Button size="compact-xs" variant="subtle" onClick={novaConversa} disabled={rodando || itens.length === 0}>
-            Nova conversa
-          </Button>
+          <Group gap={4}>
+            <Button size="compact-xs" variant="subtle" onClick={novaConversa} disabled={rodando || itens.length === 0}>
+              Nova conversa
+            </Button>
+            <Tooltip label="Descrever um relatório do zero: a IA devolve um rascunho inteiro para revisar antes de carregar (RFC-005)">
+              <Button size="compact-xs" variant="subtle" color="violet" onClick={() => setAssistenteAberto(true)} disabled={rodando}>
+                Gerar do zero…
+              </Button>
+            </Tooltip>
+          </Group>
           {rodando ? (
             <Button size="xs" color="red" variant="light" onClick={() => controle.current?.abort()}>
               Parar
@@ -242,6 +307,7 @@ export function PainelDoCopiloto({ aberto, onFechar }: { aberto: boolean; onFech
           )}
         </Group>
       </Stack>
+      <AssistenteDrawer aberto={assistenteAberto} onFechar={() => setAssistenteAberto(false)} />
     </Drawer>
   );
 }
