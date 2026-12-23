@@ -24,7 +24,7 @@ test.describe('copiloto', () => {
     expect(pedido.headers()['authorization']).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
     // Duas iterações: a ferramenta (executada no navegador) e a resposta final.
     await expect(painel.getByText('Pronto: inseri o título.')).toBeVisible();
-    await expect(painel.getByTestId('copiloto-acao')).toContainText('inserir_elemento');
+    await expect(painel.getByTestId('copiloto-acao')).toContainText('✓ Inseriu elemento · title');
     await expect(titulo.getByText('TÍTULO E2E')).toBeVisible();
     await expect(titulo.locator('[data-testid^="el-"]')).toHaveCount(antes + 1);
     if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/copiloto.png` });
