@@ -13,6 +13,7 @@ import net.sf.jasperreports.engine.JRRuntimeException;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.JasperReportsContext;
 import net.sf.jasperreports.engine.SimpleJasperReportsContext;
+import net.sf.jasperreports.engine.query.JRQueryExecuterFactoryBundle;
 import net.sf.jasperreports.repo.DefaultRepositoryService;
 import net.sf.jasperreports.repo.RepositoryContext;
 import net.sf.jasperreports.repo.RepositoryService;
@@ -41,6 +42,9 @@ public class ContextoJasperRestrito {
 
     private static final Logger log = LoggerFactory.getLogger(ContextoJasperRestrito.class);
 
+    /** JR 7.0.8+: liga ou desliga as cláusulas de consulta (`$P!{}`, `$X{}`). */
+    static final String PROPRIEDADE_CLAUSULAS_DE_CONSULTA = "net.sf.jasperreports.query.parameter.clause.enabled";
+
     private final SimpleJasperReportsContext contexto;
     private final List<String> prefixos;
     /** null = o mesmo resolvedor em todo fill (sem estado do chamador a capturar). */
@@ -68,8 +72,11 @@ public class ContextoJasperRestrito {
         // Ordem importa: a política decide ANTES do default tentar resolver.
         contexto.setExtensions(RepositoryService.class,
                 List.of(new PoliticaDeRecursos(prefixos, subreports), new DefaultRepositoryService(contexto)));
-        log.info("[RECURSOS] contexto restrito: arquivos=off, subreport por localização=off, prefixos de URL={}",
-                prefixos.size());
+        // REP-6: nenhum executor de consulta (Pull) e nenhuma cláusula $P!{} / $X{} no contexto do ReportLenz.
+        contexto.setExtensions(JRQueryExecuterFactoryBundle.class, List.of(new ConsultasRecusadas()));
+        contexto.setProperty(PROPRIEDADE_CLAUSULAS_DE_CONSULTA, "false");
+        log.info("[RECURSOS] contexto restrito: arquivos=off, subreport por localização=off, consultas=off, "
+                + "prefixos de URL={}", prefixos.size());
     }
 
     /**
