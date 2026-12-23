@@ -32,4 +32,39 @@ public sealed class ErroDoAssistente extends RuntimeException {
             super(mensagem, causa);
         }
     }
+
+    /** Pedido do copiloto fora do formato ou dos limites (ADR-029) → 400 IA_REQUISICAO_INVALIDA. */
+    public static final class RequisicaoInvalida extends ErroDoAssistente {
+        public RequisicaoInvalida(String mensagem) {
+            super(mensagem);
+        }
+    }
+
+    /** O modelo configurado não aceita function calling (ADR-029 D7) → 422 IA_MODELO_SEM_FERRAMENTAS. */
+    public static final class ModeloSemFerramentas extends ErroDoAssistente {
+        public ModeloSemFerramentas(String mensagem) {
+            super(mensagem);
+        }
+    }
+
+    /** O modelo tentou embutir fonte de dados num argumento de ferramenta (ADR-003) → CONTRACT_PULL_FORBIDDEN. */
+    public static final class PullNaFerramenta extends ErroDoAssistente {
+        public PullNaFerramenta(String ferramenta) {
+            super("CONTRACT_PULL_FORBIDDEN: a IA tentou embutir fonte de dados em " + ferramenta + "; turno recusado");
+        }
+    }
+
+    /** Limite de uso da IA atingido (ADR-018 §3) → 429 IA_LIMITE_EXCEDIDO com Retry-After. */
+    public static final class LimiteExcedido extends ErroDoAssistente {
+        private final long retryAposSegundos;
+
+        public LimiteExcedido(String mensagem, long retryAposSegundos) {
+            super(mensagem);
+            this.retryAposSegundos = retryAposSegundos;
+        }
+
+        public long retryAposSegundos() {
+            return retryAposSegundos;
+        }
+    }
 }
