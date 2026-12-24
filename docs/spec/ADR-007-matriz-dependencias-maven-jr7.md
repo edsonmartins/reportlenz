@@ -8,6 +8,9 @@
 > artefatos abaixo mais o `jasperreports-jdt` e o `jasperreports-barcode4j` (nota 004), todos
 > disponíveis na 7.1.1 com os mesmos nomes. A extensão nova `jasperreports-openpdf` (7.1.0) não é
 > adotada, porque o `jasperreports-pdf` atende. O Jackson 2 fica o do BOM do Spring Boot.
+>
+> **Atualização (ADR-032, 2026-12-24):** entra o `jasperreports-charts` 7.1.1 (gráficos 2D, REP-19), no
+> `reportlenz-core` e no harness. Traz de novo só o `jfreechart` e o `batik-svggen`.
 
 ## Contexto
 

@@ -1,6 +1,6 @@
 # ADR-032 — Gráficos 2D (jr:chart)
 
-- **Status:** Proposed (rascunho para revisão do usuário, 2026-12-24)
+- **Status:** Accepted (aprovado pelo usuário em 2026-12-24)
 - **Data:** 2026-12-24
 - **Relacionado:** RFC-001 (modelo como subconjunto), ADR-007 (matriz Maven), ADR-016 (gates), ADR-023
   (barcode), ADR-029 (copiloto), ADR-030 (JR 7.1.1), ADR-031 (preservar o desconhecido)
