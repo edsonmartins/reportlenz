@@ -23,7 +23,7 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import type { Avaliacao, BarcodeElement, Element, EvaluationTime, StyleProps } from '@archbase/reportlenz-jrxml-core';
+import type { Avaliacao, BarcodeElement, Element, EvaluationTime, PositionType, StretchType, StyleProps } from '@archbase/reportlenz-jrxml-core';
 import { BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -35,7 +35,7 @@ import { GerenciadorDeGrupos } from './GerenciadorDeGrupos';
 import { PainelDaPagina } from './PainelDaPagina';
 import { escopoMaster } from '../expression/sugestoes';
 import { useDocumentoStore, obterBanda } from '../store/documentoStore';
-import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento } from '../store/mutacoes';
+import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento, definirLayout } from '../store/mutacoes';
 import { resolverPropDeEstilo } from './heranca';
 
 const LARGURA_DO_PAINEL = 300;
@@ -50,6 +50,22 @@ const MOMENTOS_DE_AVALIACAO: Array<{ value: EvaluationTime; label: string }> = [
   { value: 'Band', label: 'Fim da banda' },
   { value: 'Auto', label: 'Automático (cada variável no seu reset)' },
   { value: 'Master', label: 'Fim do relatório mestre' },
+];
+
+/** `positionType` do JR 7 (REP-12): o que acontece quando algo acima estica. */
+const POSICOES: Array<{ value: PositionType; label: string }> = [
+  { value: 'FixRelativeToTop', label: 'Fixa no topo (padrão)' },
+  { value: 'Float', label: 'Desce junto (flutua)' },
+  { value: 'FixRelativeToBottom', label: 'Fixa no fim da banda' },
+];
+
+/** `stretchType` do JR 7 (REP-12). */
+const ESTICAMENTOS: Array<{ value: StretchType; label: string }> = [
+  { value: 'NoStretch', label: 'Não estica (padrão)' },
+  { value: 'ContainerHeight', label: 'Altura da banda' },
+  { value: 'ContainerBottom', label: 'Até o fim da banda' },
+  { value: 'ElementGroupHeight', label: 'Altura do grupo de elementos' },
+  { value: 'ElementGroupBottom', label: 'Até o fim do grupo de elementos' },
 ];
 
 function normalizar(s: string): string {
@@ -405,6 +421,68 @@ export function PainelDePropriedades() {
         return { ...el, printWhenExpression: v };
       }),
     ),
+
+    // ---- posição e esticamento (REP-12)
+    {
+      id: 'positionType',
+      rotulo: 'Posição ao esticar',
+      no: (
+        <Linha key="positionType" id="positionType" rotulo="Posição ao esticar">
+          <Select
+            size="xs"
+            aria-label="Posição ao esticar"
+            data={POSICOES}
+            value={elemento.positionType ?? 'FixRelativeToTop'}
+            onChange={(v) => mutarTemplate(definirLayout(caminho, 'positionType', POSICOES.find((p) => p.value === v)?.value))}
+            allowDeselect={false}
+          />
+        </Linha>
+      ),
+    },
+    {
+      id: 'stretchType',
+      rotulo: 'Esticar',
+      no: (
+        <Linha key="stretchType" id="stretchType" rotulo="Esticar">
+          <Select
+            size="xs"
+            aria-label="Esticar"
+            data={ESTICAMENTOS}
+            value={elemento.stretchType ?? 'NoStretch'}
+            onChange={(v) => mutarTemplate(definirLayout(caminho, 'stretchType', ESTICAMENTOS.find((p) => p.value === v)?.value))}
+            allowDeselect={false}
+          />
+        </Linha>
+      ),
+    },
+    {
+      id: 'removeLineWhenBlank',
+      rotulo: 'Remover linha se vazio',
+      no: (
+        <Linha key="removeLineWhenBlank" id="removeLineWhenBlank" rotulo="Remover linha se vazio">
+          <Checkbox
+            size="xs"
+            aria-label="Remover linha se vazio"
+            checked={elemento.removeLineWhenBlank ?? false}
+            onChange={(e) => mutarTemplate(definirLayout(caminho, 'removeLineWhenBlank', e.currentTarget.checked))}
+          />
+        </Linha>
+      ),
+    },
+    {
+      id: 'printRepeatedValues',
+      rotulo: 'Repetir valores iguais',
+      no: (
+        <Linha key="printRepeatedValues" id="printRepeatedValues" rotulo="Repetir valores iguais">
+          <Checkbox
+            size="xs"
+            aria-label="Repetir valores iguais"
+            checked={elemento.printRepeatedValues ?? true}
+            onChange={(e) => mutarTemplate(definirLayout(caminho, 'printRepeatedValues', e.currentTarget.checked))}
+          />
+        </Linha>
+      ),
+    },
   ];
 
   // ---- específicos por kind (3.1)

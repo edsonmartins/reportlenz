@@ -10,6 +10,12 @@
 import type { Bounds, Pen, Preservado } from './primitives.js';
 import type { ConditionalStyle, StyleProps } from './styles.js';
 
+/** Posição de um elemento quando o que está acima dele estica (`positionType` do JRXML 7). */
+export type PositionType = 'FixRelativeToTop' | 'Float' | 'FixRelativeToBottom';
+
+/** Esticamento de um elemento (`stretchType` do JRXML 7; os `RelativeTo*` antigos o loader da 7.x recusa). */
+export type StretchType = 'NoStretch' | 'ContainerHeight' | 'ContainerBottom' | 'ElementGroupHeight' | 'ElementGroupBottom';
+
 /** Propriedades comuns a todo elemento posicionado numa banda. */
 export interface ElementBase {
   /** Atributo `key` do JRXML — identificação estável no design. */
@@ -20,6 +26,14 @@ export interface ElementBase {
   /** Sobrescritas locais de estilo (vencem o `styleRef`). */
   style?: StyleProps;
   printWhenExpression?: string;
+  /** Posição quando um elemento acima estica (REP-12). Ausente = `FixRelativeToTop`, não se move. */
+  positionType?: PositionType;
+  /** Como o elemento estica junto com a banda ou o grupo (REP-12). Ausente = `NoStretch`. */
+  stretchType?: StretchType;
+  /** Remove a faixa do elemento quando ele sai em branco e nada mais a ocupa (REP-12). */
+  removeLineWhenBlank?: boolean;
+  /** `false` imprime o valor só quando muda em relação à linha anterior (REP-12). Ausente = `true`. */
+  printRepeatedValues?: boolean;
   /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
   preservado?: Preservado;
 }
