@@ -76,7 +76,7 @@ export interface NoXml {
 /**
  * O que o JRXML trouxe e o modelo não conhece (REP-10): atributos e elementos filhos de um nó.
  * O parse guarda, o serializer devolve no mesmo nó, e o designer não edita: um JRXML do Studio
- * abre e salva sem perder `evaluationTime`, `positionType`, `<box>`, hyperlink etc.
+ * abre e salva sem perder o `<box>` dos elementos, as `<property>` do Studio, o `uuid` etc.
  * Um atributo guardado nunca vence o que o modelo emite com o mesmo nome.
  */
 export interface Preservado {

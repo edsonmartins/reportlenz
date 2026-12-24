@@ -188,6 +188,22 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-21: hyperlink e marcador do PDF.
+    nome: 'logo com link e título no sumário do PDF',
+    modelo: REFERENCIA_FATURA,
+    pedido:
+      'No title, faça o logotipo abrir "https://exemplo.invalid" numa nova janela, e faça o campo do título virar um marcador de nível 1 no sumário do PDF, com o próprio título como nome da âncora.',
+    aceite: ({ template }) => {
+      const els = elementos(template, { tipo: 'secao', secao: 'title' });
+      const logo = els.find((x) => x.kind === 'image');
+      const titulo = els.find((x) => x.kind === 'textField');
+      if (logo?.kind !== 'image' || titulo?.kind !== 'textField') return 'title sem image ou textField';
+      const linkOk = logo.linkType === 'Reference' && logo.linkTarget === 'Blank' && (logo.hyperlinkReferenceExpression ?? '').includes('exemplo.invalid');
+      const marcadorOk = titulo.bookmarkLevel === 1 && (titulo.anchorNameExpression ?? '').includes('$P{titulo}');
+      return se(linkOk && marcadorOk, `logo ${json({ t: logo.linkType, j: logo.linkTarget, r: logo.hyperlinkReferenceExpression })} título ${json({ b: titulo.bookmarkLevel, a: titulo.anchorNameExpression })}`);
+    },
+  },
+  {
     nome: 'campo novo no contrato e no cabeçalho',
     modelo: REFERENCIA_FATURA,
     pedido: 'Adicione um field "cliente_cnpj" (texto) ao contrato e mostre-o no pageHeader ao lado do texto que já existe.',

@@ -26,6 +26,14 @@ import type {
   EvaluationTime,
   ImageElement,
   ListElement,
+  LineSpacing,
+  Link,
+  Markup,
+  HyperlinkTarget,
+  HyperlinkType,
+  Paragraph,
+  TabStop,
+  TextoRico,
   Line,
   PositionType,
   StretchType,
@@ -51,6 +59,8 @@ export type NomeDeObjeto =
   | 'conditionalStyle'
   | 'subreportParameter'
   | 'subreportReturnValue'
+  | 'paragraph'
+  | 'tabStop'
   | 'tableColumn'
   | 'tableCell'
   | 'band'
@@ -230,6 +240,48 @@ const SUBREPORT_RETURN_VALUE: Descritor<SubreportReturnValue> = {
   calculation: enumProp(CALCULOS, 'como acumular a cada execução: Nothing (padrão) fica com o último; Sum soma'),
 };
 
+const TAB_STOP: Descritor<TabStop> = {
+  position: { tipo: 'numero', minimo: 0, descricao: 'posição da tabulação em pt, a partir da margem do texto', obrigatoria: true },
+  alignment: enumProp(enumDe<Valor<TabStop['alignment']>>({ Left: true, Center: true, Right: true }), 'alinhamento na tabulação (padrão Left)'),
+};
+
+const PARAGRAPH: Descritor<Paragraph> = {
+  lineSpacing: enumProp(
+    enumDe<LineSpacing>({ Single: true, '1_1_2': true, Double: true, AtLeast: true, Fixed: true, Proportional: true }),
+    'entrelinha; AtLeast, Fixed e Proportional usam lineSpacingSize',
+  ),
+  lineSpacingSize: { tipo: 'numero', minimo: 0, descricao: 'pt em AtLeast/Fixed; fator em Proportional (1.5 = uma linha e meia)' },
+  firstLineIndent: { tipo: 'numero', descricao: 'recuo da primeira linha (pt)' },
+  leftIndent: { tipo: 'numero', minimo: 0, descricao: 'recuo à esquerda (pt)' },
+  rightIndent: { tipo: 'numero', minimo: 0, descricao: 'recuo à direita (pt)' },
+  spacingBefore: { tipo: 'numero', minimo: 0, descricao: 'espaço antes do parágrafo (pt)' },
+  spacingAfter: { tipo: 'numero', minimo: 0, descricao: 'espaço depois do parágrafo (pt)' },
+  tabStopWidth: { tipo: 'numero', minimo: 1, descricao: 'distância entre tabulações automáticas (pt)' },
+  tabStops: { tipo: 'lista', de: 'tabStop', descricao: 'tabulações explícitas' },
+};
+
+const TEXTO_RICO: Descritor<TextoRico> = {
+  markup: enumProp(
+    enumDe<Markup>({ none: true, styled: true, html: true, rtf: true }),
+    'interpretação do texto: none (padrão) literal; styled aceita <style forecolor="..." isBold="true">; html aceita <b>, <i>, <u>, <br>, <font>; rtf',
+  ),
+  paragraph: { tipo: 'objeto', objeto: 'paragraph', descricao: 'entrelinha, recuos e tabulações' },
+};
+
+const LINK: Descritor<Link> = {
+  linkType: enumProp(
+    enumDe<HyperlinkType>({ None: true, Reference: true, LocalAnchor: true, LocalPage: true, RemoteAnchor: true, RemotePage: true }),
+    'hyperlink: Reference abre a URL; LocalAnchor vai a uma âncora deste relatório; LocalPage a uma página',
+  ),
+  linkTarget: enumProp(enumDe<HyperlinkTarget>({ Self: true, Blank: true, Parent: true, Top: true }), 'onde abrir o link (Blank = nova janela)'),
+  hyperlinkReferenceExpression: { tipo: 'expressao', descricao: 'URL do link (Reference) ou do documento remoto' },
+  hyperlinkAnchorExpression: { tipo: 'expressao', descricao: 'nome da âncora de destino (LocalAnchor/RemoteAnchor)' },
+  hyperlinkPageExpression: { tipo: 'expressao', descricao: 'número da página de destino, inteiro (LocalPage/RemotePage)' },
+  hyperlinkTooltipExpression: { tipo: 'expressao', descricao: 'dica mostrada sobre o link' },
+  anchorNameExpression: { tipo: 'expressao', descricao: 'nome da âncora que este elemento define' },
+  bookmarkLevel: { tipo: 'numero', minimo: 1, descricao: 'nível no sumário do PDF (1 = topo); exige anchorNameExpression' },
+};
+
 const TABLE_CELL: Descritor<TableCell> = {
   height: { tipo: 'numero', minimo: 1, descricao: 'altura da célula', obrigatoria: true },
   styleRef: { tipo: 'texto', descricao: 'estilo da célula' },
@@ -359,12 +411,14 @@ const BASE: Descritor<ElementBase> = {
 const ELEMENTOS: CatalogoParaIa['elementos'] = {
   staticText: {
     descricao: 'texto fixo (rótulos, títulos)',
-    propriedades: { text: { tipo: 'texto', descricao: 'o texto', obrigatoria: true } },
+    propriedades: { text: { tipo: 'texto', descricao: 'o texto', obrigatoria: true }, ...TEXTO_RICO },
   },
   textField: {
     descricao: 'campo calculado por expressão (o elemento central)',
     propriedades: {
       expression: { tipo: 'expressao', descricao: 'ex.: $F{cliente.nome}, $V{PAGE_NUMBER}', obrigatoria: true },
+      ...TEXTO_RICO,
+      ...LINK,
       pattern: { tipo: 'texto', descricao: 'formato: moeda "¤ #,##0.00", data "dd/MM/yyyy"' },
       blankWhenNull: { tipo: 'booleano', descricao: 'mostra vazio quando o valor é nulo' },
       textAdjust: enumProp(
@@ -408,6 +462,7 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
     descricao: 'imagem (logotipo); a origem vem de expressão',
     propriedades: {
       expression: { tipo: 'expressao', descricao: 'ex.: $P{logo}', obrigatoria: true },
+      ...LINK,
       scaleImage: enumProp(
         enumDe<Valor<ImageElement['scaleImage']>>({ Clip: true, FillFrame: true, RetainShape: true, RealHeight: true, RealSize: true }),
         'como a imagem cabe na caixa',
@@ -488,6 +543,8 @@ const SEM_VERSAO: Omit<CatalogoParaIa, 'versao'> = {
     conditionalStyle: CONDITIONAL_STYLE,
     subreportParameter: SUBREPORT_PARAMETER,
     subreportReturnValue: SUBREPORT_RETURN_VALUE,
+    paragraph: PARAGRAPH,
+    tabStop: TAB_STOP,
     tableColumn: TABLE_COLUMN,
     tableCell: TABLE_CELL,
     band: BAND,

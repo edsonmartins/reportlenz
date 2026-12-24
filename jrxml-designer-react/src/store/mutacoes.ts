@@ -13,7 +13,10 @@ import type {
   EvaluationTime,
   FieldDecl,
   Group,
+  Link,
+  Markup,
   PageFormat,
+  Paragraph,
   PositionType,
   Preservado,
   ReportTemplate,
@@ -881,5 +884,68 @@ export function definirRetornosDoSubreport(caminho: CaminhoDeElemento, retornos:
       const copia = { ...el };
       delete copia.returnValues;
       return retornos.length > 0 ? { ...copia, returnValues: retornos } : copia;
+    });
+}
+
+// ---------------------------------------------------------------------------
+// Texto rico e hyperlink (REP-21)
+
+/** Aplica o patch: chave com `undefined` sai do objeto (o JRXML volta ao padrão do engine). */
+function comPatch<T extends object>(obj: T, patch: Partial<T>): T {
+  const copia = { ...obj } as Record<string, unknown>;
+  for (const [chave, valor] of Object.entries(patch)) {
+    if (valor === undefined) delete copia[chave];
+    else copia[chave] = valor;
+  }
+  return copia as T;
+}
+
+/** Marcação do texto de staticText ou textField; `none` é o padrão e sai do JRXML. */
+export function definirMarkup(caminho: CaminhoDeElemento, markup: Markup | undefined) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) =>
+      el.kind === 'staticText' || el.kind === 'textField' ? comPatch(el, { markup: markup === 'none' ? undefined : markup }) : el,
+    );
+}
+
+/** Ajusta o `<paragraph>`; vazio (sem nada além do guardado) some. */
+export function definirParagrafo(caminho: CaminhoDeElemento, patch: Partial<Omit<Paragraph, 'preservado'>>) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) => {
+      if (el.kind !== 'staticText' && el.kind !== 'textField') return el;
+      const paragrafo = comPatch(el.paragraph ?? {}, patch);
+      return comPatch(el, { paragraph: Object.keys(paragrafo).length > 0 ? paragrafo : undefined });
+    });
+}
+
+/** Expressões de destino que cada tipo de link usa. */
+const DESTINOS_DO_LINK: Record<NonNullable<Link['linkType']>, readonly (keyof Link)[]> = {
+  None: [],
+  Reference: ['hyperlinkReferenceExpression'],
+  LocalAnchor: ['hyperlinkAnchorExpression'],
+  LocalPage: ['hyperlinkPageExpression'],
+  RemoteAnchor: ['hyperlinkReferenceExpression', 'hyperlinkAnchorExpression'],
+  RemotePage: ['hyperlinkReferenceExpression', 'hyperlinkPageExpression'],
+};
+const EXPRESSOES_DE_DESTINO = ['hyperlinkReferenceExpression', 'hyperlinkAnchorExpression', 'hyperlinkPageExpression'] as const;
+
+/**
+ * Hyperlink, âncora e marcador de textField ou image. Trocar o tipo tira as expressões de destino que o
+ * tipo novo não usa; sem link, saem também a janela e a dica.
+ */
+export function definirLink(caminho: CaminhoDeElemento, patch: Partial<Link>) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) => {
+      if (el.kind !== 'textField' && el.kind !== 'image') return el;
+      if (!('linkType' in patch)) return comPatch<typeof el>(el, patch);
+      const tipo = patch.linkType === 'None' ? undefined : patch.linkType;
+      const usadas = tipo ? DESTINOS_DO_LINK[tipo] : [];
+      const limpeza: Partial<Link> = {};
+      for (const nome of EXPRESSOES_DE_DESTINO) if (!usadas.includes(nome)) limpeza[nome] = undefined;
+      if (!tipo) {
+        limpeza.linkTarget = undefined;
+        limpeza.hyperlinkTooltipExpression = undefined;
+      }
+      return comPatch<typeof el>(el, { ...patch, ...limpeza, linkType: tipo });
     });
 }

@@ -19,11 +19,15 @@ import type {
   BarcodeType,
   ColunaDeTabela,
   Element,
+  Link,
+  Paragraph,
   StaticText,
   SubreportParameter,
   SubreportReturnValue,
   TableCell,
+  TabStop,
   TextField,
+  TextoRico,
   TextPosition,
 } from '../model/elements.js';
 import { BARCODES, BARCODES_LINEARES } from '../model/elements.js';
@@ -38,6 +42,7 @@ import { fieldTypeFromJavaClass, scalarTypeFromJavaClass } from './javaTypes.js'
 /** Tags que podem repetir e devem sempre virar array. */
 const ARRAY_TAGS = new Set([
   'property',
+  'tabStop',
   'style',
   'conditionalStyle',
   'parameter',
@@ -496,6 +501,78 @@ function parseAvaliacao(ctx: Ctx, node: XmlNode, path: string): Avaliacao {
   };
 }
 
+// REP-21: texto rico (staticText/textField) e hyperlink/âncora (textField/image).
+const ATRIBUTOS_DE_TEXTO_RICO = ['markup'] as const;
+const FILHOS_DE_TEXTO_RICO = ['paragraph'] as const;
+const ATRIBUTOS_DE_LINK = ['linkType', 'linkTarget', 'bookmarkLevel'] as const;
+const EXPRESSOES_DE_LINK = [
+  'anchorNameExpression',
+  'hyperlinkReferenceExpression',
+  'hyperlinkAnchorExpression',
+  'hyperlinkPageExpression',
+  'hyperlinkTooltipExpression',
+] as const;
+const ATRIBUTOS_DO_PARAGRAFO = [
+  'lineSpacing',
+  'lineSpacingSize',
+  'firstLineIndent',
+  'leftIndent',
+  'rightIndent',
+  'spacingBefore',
+  'spacingAfter',
+  'tabStopWidth',
+] as const;
+
+function parseParagrafo(ctx: Ctx, node: XmlNode | undefined, path: string): Paragraph | undefined {
+  if (!node) return undefined;
+  const num = (nome: string) => numAttr(ctx, node, nome, path);
+  const tabStops: TabStop[] = [];
+  for (const [i, ts] of children(node, 'tabStop').entries()) {
+    const tsPath = `${path}/tabStop[${i}]`;
+    const position = numAttr(ctx, ts, 'position', tsPath);
+    if (position === undefined) {
+      err(ctx, 'INVALID_ATTRIBUTE', 'tabStop sem atributo "position"', tsPath);
+      continue;
+    }
+    tabStops.push({ position, ...opt('alignment', oneOf(ctx, attr(ts, 'alignment'), ['Left', 'Center', 'Right'] as const, 'alignment', tsPath)) });
+  }
+  return {
+    ...opt('lineSpacing', oneOf(ctx, attr(node, 'lineSpacing'), ['Single', '1_1_2', 'Double', 'AtLeast', 'Fixed', 'Proportional'] as const, 'lineSpacing', path)),
+    ...opt('lineSpacingSize', num('lineSpacingSize')),
+    ...opt('firstLineIndent', num('firstLineIndent')),
+    ...opt('leftIndent', num('leftIndent')),
+    ...opt('rightIndent', num('rightIndent')),
+    ...opt('spacingBefore', num('spacingBefore')),
+    ...opt('spacingAfter', num('spacingAfter')),
+    ...opt('tabStopWidth', num('tabStopWidth')),
+    ...(tabStops.length > 0 ? { tabStops } : {}),
+    ...opt('preservado', preservar(node, ATRIBUTOS_DO_PARAGRAFO, ['tabStop'])),
+  };
+}
+
+function parseTextoRico(ctx: Ctx, node: XmlNode, path: string): TextoRico {
+  return {
+    ...opt('markup', oneOf(ctx, attr(node, 'markup'), ['none', 'styled', 'html', 'rtf'] as const, 'markup', path)),
+    ...opt('paragraph', parseParagrafo(ctx, child(node, 'paragraph'), `${path}/paragraph`)),
+  };
+}
+
+function parseLink(ctx: Ctx, node: XmlNode, path: string): Link {
+  const link: Link = {
+    ...opt(
+      'linkType',
+      oneOf(ctx, attr(node, 'linkType'), ['None', 'Reference', 'LocalAnchor', 'LocalPage', 'RemoteAnchor', 'RemotePage'] as const, 'linkType', path),
+    ),
+    ...opt('linkTarget', oneOf(ctx, attr(node, 'linkTarget'), ['Self', 'Blank', 'Parent', 'Top'] as const, 'linkTarget', path)),
+    ...opt('bookmarkLevel', numAttr(ctx, node, 'bookmarkLevel', path)),
+  };
+  for (const nome of EXPRESSOES_DE_LINK) {
+    const expressao = text(child(node, nome));
+    if (expressao !== undefined) link[nome] = expressao;
+  }
+  return link;
+}
+
 /** Atributos que `parseElementBase` lê, comuns a todo `<element>`. */
 const ATRIBUTOS_DA_BASE = [
   'kind',
@@ -514,13 +591,16 @@ const ATRIBUTOS_DA_BASE = [
 
 /** O que cada kind lê além da base (e do `<printWhenExpression>`); o resto é guardado (REP-10). */
 const CONHECIDOS_POR_KIND: Record<string, { atributos: readonly string[]; filhos: readonly string[] }> = {
-  staticText: { atributos: [], filhos: ['text'] },
-  textField: { atributos: ['pattern', 'blankWhenNull', 'textAdjust', ...ATRIBUTOS_DE_AVALIACAO], filhos: ['expression'] },
+  staticText: { atributos: [...ATRIBUTOS_DE_TEXTO_RICO], filhos: ['text', ...FILHOS_DE_TEXTO_RICO] },
+  textField: {
+    atributos: ['pattern', 'blankWhenNull', 'textAdjust', ...ATRIBUTOS_DE_AVALIACAO, ...ATRIBUTOS_DE_TEXTO_RICO, ...ATRIBUTOS_DE_LINK],
+    filhos: ['expression', ...FILHOS_DE_TEXTO_RICO, ...EXPRESSOES_DE_LINK],
+  },
   line: { atributos: ['direction'], filhos: ['pen'] },
   rectangle: { atributos: ['radius'], filhos: ['pen'] },
   ellipse: { atributos: [], filhos: ['pen'] },
   break: { atributos: ['type'], filhos: [] },
-  image: { atributos: ['scaleImage', 'onErrorType', ...ATRIBUTOS_DE_AVALIACAO], filhos: ['expression'] },
+  image: { atributos: ['scaleImage', 'onErrorType', ...ATRIBUTOS_DE_AVALIACAO, ...ATRIBUTOS_DE_LINK], filhos: ['expression', ...EXPRESSOES_DE_LINK] },
   frame: { atributos: [], filhos: ['element'] },
   component: { atributos: [], filhos: ['component'] },
   subreport: { atributos: [], filhos: ['expression', 'dataSourceExpression', 'parameter', 'returnValue'] },
@@ -542,7 +622,7 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
   const kind = attr(node, 'kind');
   switch (kind) {
     case 'staticText': {
-      const st: StaticText = { kind: 'staticText', ...parseElementBase(ctx, node, path), text: text(child(node, 'text')) ?? '' };
+      const st: StaticText = { kind: 'staticText', ...parseElementBase(ctx, node, path), text: text(child(node, 'text')) ?? '', ...parseTextoRico(ctx, node, path) };
       return st;
     }
     case 'textField': {
@@ -558,6 +638,8 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
         ...opt('blankWhenNull', boolAttr(node, 'blankWhenNull')),
         ...opt('textAdjust', oneOf(ctx, attr(node, 'textAdjust'), ['CutText', 'StretchHeight', 'ScaleFont'] as const, 'textAdjust', path)),
         ...parseAvaliacao(ctx, node, path),
+        ...parseTextoRico(ctx, node, path),
+        ...parseLink(ctx, node, path),
       };
       return tf;
     }
@@ -599,6 +681,7 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
         ...opt('scaleImage', oneOf(ctx, attr(node, 'scaleImage'), ['Clip', 'FillFrame', 'RetainShape', 'RealHeight', 'RealSize'] as const, 'scaleImage', path)),
         ...opt('onErrorType', oneOf(ctx, attr(node, 'onErrorType'), ['Error', 'Blank', 'Icon'] as const, 'onErrorType', path)),
         ...parseAvaliacao(ctx, node, path),
+        ...parseLink(ctx, node, path),
       };
     }
     case 'frame':

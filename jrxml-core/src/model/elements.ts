@@ -53,14 +53,74 @@ export interface Avaliacao {
   evaluationGroup?: string;
 }
 
+/** Interpretação do texto (REP-21): `styled` aceita `<style>`, `html` um subconjunto de HTML, `rtf` RTF. */
+export type Markup = 'none' | 'styled' | 'html' | 'rtf';
+
+/** Espaçamento entre linhas (`lineSpacing` do `<paragraph>`); `lineSpacingSize` vale em AtLeast/Fixed/Proportional. */
+export type LineSpacing = 'Single' | '1_1_2' | 'Double' | 'AtLeast' | 'Fixed' | 'Proportional';
+
+export interface TabStop {
+  /** Posição em pt a partir da margem esquerda do texto. */
+  position: number;
+  /** Ausente = Left (padrão do engine). */
+  alignment?: 'Left' | 'Center' | 'Right';
+}
+
+/** `<paragraph>` de staticText/textField (REP-21); medidas em pt. */
+export interface Paragraph {
+  lineSpacing?: LineSpacing;
+  lineSpacingSize?: number;
+  firstLineIndent?: number;
+  leftIndent?: number;
+  rightIndent?: number;
+  spacingBefore?: number;
+  spacingAfter?: number;
+  tabStopWidth?: number;
+  tabStops?: TabStop[];
+  /** O que o `<paragraph>` trouxe e o modelo não conhece (ADR-031). */
+  preservado?: Preservado;
+}
+
+/** O que staticText e textField têm de texto rico (REP-21). */
+export interface TextoRico {
+  markup?: Markup;
+  paragraph?: Paragraph;
+}
+
+/** Tipo do hyperlink no JR 7 (`linkType`); `Null` e `Custom` ficam fora do subconjunto. */
+export type HyperlinkType = 'None' | 'Reference' | 'LocalAnchor' | 'LocalPage' | 'RemoteAnchor' | 'RemotePage';
+
+/** Janela de destino do hyperlink (`linkTarget`); `Custom` fica fora do subconjunto. */
+export type HyperlinkTarget = 'Self' | 'Blank' | 'Parent' | 'Top';
+
+/**
+ * Hyperlink, âncora e marcador do PDF (REP-21), em textField e image. No JRXML 7 os atributos são
+ * `linkType`/`linkTarget`/`bookmarkLevel`; as expressões são filhos com o mesmo nome da propriedade.
+ */
+export interface Link {
+  linkType?: HyperlinkType;
+  linkTarget?: HyperlinkTarget;
+  /** URL (Reference) ou documento remoto (RemoteAnchor/RemotePage). */
+  hyperlinkReferenceExpression?: string;
+  /** Âncora de destino (LocalAnchor/RemoteAnchor). */
+  hyperlinkAnchorExpression?: string;
+  /** Página de destino, inteiro (LocalPage/RemotePage). */
+  hyperlinkPageExpression?: string;
+  hyperlinkTooltipExpression?: string;
+  /** Nome da âncora que este elemento define (destino de LocalAnchor). */
+  anchorNameExpression?: string;
+  /** Nível no sumário (bookmarks) do PDF; exige `anchorNameExpression`. */
+  bookmarkLevel?: number;
+}
+
 /** Texto fixo (rótulos de formulário, títulos). */
-export interface StaticText extends ElementBase {
+export interface StaticText extends ElementBase, TextoRico {
   kind: 'staticText';
   text: string;
 }
 
 /** Campo de texto orientado a expressão — o elemento central do produto. */
-export interface TextField extends ElementBase, Avaliacao {
+export interface TextField extends ElementBase, Avaliacao, TextoRico, Link {
   kind: 'textField';
   /** Ex.: `$F{cliente_nome}`, `$V{total_pagina}`. */
   expression: string;
@@ -101,7 +161,7 @@ export interface BreakElement extends ElementBase {
 }
 
 /** Imagem (logotipo). A origem vem de expressão — nunca de banco. */
-export interface ImageElement extends ElementBase, Avaliacao {
+export interface ImageElement extends ElementBase, Avaliacao, Link {
   kind: 'image';
   /** Ex.: `$P{logo_url}` ou recurso embutido. */
   expression: string;
