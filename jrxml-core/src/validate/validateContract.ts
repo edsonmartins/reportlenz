@@ -178,6 +178,12 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
       }
       checkExpr(ctx, el.dataSourceExpression, scope, path);
       el.parameters.forEach((p, i) => checkExpr(ctx, p.expression, scope, `${path}/parameters[${i}]`));
+      // REP-15: o retorno só cai numa variável declarada deste relatório (as do engine não recebem).
+      el.returnValues?.forEach((r, i) => {
+        if (!scope.variables.has(r.toVariable) || BUILTIN_VARIABLES.has(r.toVariable)) {
+          report(ctx, 'EXPR_UNKNOWN_REF', `returnValue para variável não declarada no relatório: "${r.toVariable}"`, `${path}/returnValues[${i}]`);
+        }
+      });
       return;
     case 'table': {
       if (ctx.gradeAtiva) {

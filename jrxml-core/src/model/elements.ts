@@ -9,6 +9,7 @@
  */
 import type { Bounds, Pen, Preservado } from './primitives.js';
 import type { ConditionalStyle, StyleProps } from './styles.js';
+import type { VariableCalculation } from './contract.js';
 
 /** Posição de um elemento quando o que está acima dele estica (`positionType` do JRXML 7). */
 export type PositionType = 'FixRelativeToTop' | 'Float' | 'FixRelativeToBottom';
@@ -153,6 +154,18 @@ export interface SubreportElement extends ElementBase {
   dataSourceExpression?: string;
   /** Parâmetros repassados: nome → expressão. */
   parameters: SubreportParameter[];
+  /** Variáveis do sub-relatório devolvidas ao relatório (REP-15). */
+  returnValues?: SubreportReturnValue[];
+}
+
+/** Retorno de uma variável do sub-relatório para uma variável do relatório (`<returnValue>`). */
+export interface SubreportReturnValue {
+  /** Variável do sub-relatório (no template filho). */
+  subreportVariable: string;
+  /** Variável deste relatório que recebe o valor. */
+  toVariable: string;
+  /** Como acumular a cada execução do sub-relatório. Ausente = `Nothing` (o último valor). */
+  calculation?: VariableCalculation;
 }
 
 export interface SubreportParameter {

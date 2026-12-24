@@ -14,7 +14,18 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type { ErrorCode, ParseError, Result } from '../errors.js';
 import type { Band, BandSet, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl, ParamDecl, VariableCalculation, VariableDecl, VariableResetType } from '../model/contract.js';
-import type { Avaliacao, BarcodeType, ColunaDeTabela, Element, StaticText, SubreportParameter, TableCell, TextField, TextPosition } from '../model/elements.js';
+import type {
+  Avaliacao,
+  BarcodeType,
+  ColunaDeTabela,
+  Element,
+  StaticText,
+  SubreportParameter,
+  SubreportReturnValue,
+  TableCell,
+  TextField,
+  TextPosition,
+} from '../model/elements.js';
 import { BARCODES_LINEARES } from '../model/elements.js';
 import type { Bounds, NoXml, PageFormat, Pen, Preservado, WhenNoDataType } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
@@ -786,9 +797,6 @@ function parseSubreport(ctx: Ctx, node: XmlNode, path: string): Element | undefi
   if (templateExpression === undefined) {
     err(ctx, 'INVALID_ATTRIBUTE', 'subreport sem <expression> (template)', path);
   }
-  if (child(node, 'returnValue')) {
-    err(ctx, 'UNSUPPORTED_ELEMENT', 'subreport com <returnValue> não é suportado no subconjunto atual', path);
-  }
   const parameters: SubreportParameter[] = [];
   for (const [i, p] of children(node, 'parameter').entries()) {
     const pPath = `${path}/parameter[${i}]`;
@@ -800,12 +808,26 @@ function parseSubreport(ctx: Ctx, node: XmlNode, path: string): Element | undefi
     }
     parameters.push({ name, expression });
   }
+  // REP-15: variáveis do filho devolvidas a variáveis deste relatório.
+  const returnValues: SubreportReturnValue[] = [];
+  for (const [i, r] of children(node, 'returnValue').entries()) {
+    const rPath = `${path}/returnValue[${i}]`;
+    const subreportVariable = attr(r, 'subreportVariable');
+    const toVariable = attr(r, 'toVariable');
+    if (!subreportVariable || !toVariable) {
+      err(ctx, 'INVALID_ATTRIBUTE', 'returnValue exige "subreportVariable" e "toVariable"', rPath);
+      continue;
+    }
+    const calculation = oneOf(ctx, attr(r, 'calculation'), CALCULATIONS, 'calculation', rPath);
+    returnValues.push({ subreportVariable, toVariable, ...opt('calculation', calculation) });
+  }
   return {
     kind: 'subreport',
     ...parseElementBase(ctx, node, path),
     templateExpression: templateExpression ?? '',
     ...opt('dataSourceExpression', text(child(node, 'dataSourceExpression'))),
     parameters,
+    ...(returnValues.length > 0 ? { returnValues } : {}),
   };
 }
 

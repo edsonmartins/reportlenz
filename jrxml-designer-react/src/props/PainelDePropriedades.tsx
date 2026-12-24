@@ -23,7 +23,17 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import type { Avaliacao, BarcodeElement, Element, EvaluationTime, PositionType, StretchType, StyleProps } from '@archbase/reportlenz-jrxml-core';
+import type {
+  Avaliacao,
+  BarcodeElement,
+  Element,
+  EvaluationTime,
+  PositionType,
+  StretchType,
+  StyleProps,
+  SubreportReturnValue,
+  VariableCalculation,
+} from '@archbase/reportlenz-jrxml-core';
 import { BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -35,7 +45,7 @@ import { GerenciadorDeGrupos } from './GerenciadorDeGrupos';
 import { PainelDaPagina } from './PainelDaPagina';
 import { escopoMaster } from '../expression/sugestoes';
 import { useDocumentoStore, obterBanda } from '../store/documentoStore';
-import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento, definirLayout } from '../store/mutacoes';
+import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento, definirLayout, definirRetornosDoSubreport } from '../store/mutacoes';
 import { resolverPropDeEstilo } from './heranca';
 
 const LARGURA_DO_PAINEL = 300;
@@ -50,6 +60,21 @@ const MOMENTOS_DE_AVALIACAO: Array<{ value: EvaluationTime; label: string }> = [
   { value: 'Band', label: 'Fim da banda' },
   { value: 'Auto', label: 'Automático (cada variável no seu reset)' },
   { value: 'Master', label: 'Fim do relatório mestre' },
+];
+
+/** Cálculos do retorno do sub-relatório (REP-15), com o rótulo do painel. */
+const CALCULOS_DO_RETORNO: Array<{ value: VariableCalculation; label: string }> = [
+  { value: 'Nothing', label: 'Último' },
+  { value: 'Sum', label: 'Soma' },
+  { value: 'Count', label: 'Contagem' },
+  { value: 'DistinctCount', label: 'Distintos' },
+  { value: 'Average', label: 'Média' },
+  { value: 'Lowest', label: 'Menor' },
+  { value: 'Highest', label: 'Maior' },
+  { value: 'StandardDeviation', label: 'Desvio padrão' },
+  { value: 'Variance', label: 'Variância' },
+  { value: 'System', label: 'Sistema' },
+  { value: 'First', label: 'Primeiro' },
 ];
 
 /** `positionType` do JR 7 (REP-12): o que acontece quando algo acima estica. */
@@ -290,6 +315,82 @@ export function PainelDePropriedades() {
       </Linha>
     ),
   });
+
+  // REP-15: variáveis do sub-relatório devolvidas a variáveis deste relatório.
+  const retornosDoSubreport = (retornos: SubreportReturnValue[]) => {
+    const variaveis = template.dataContract.variables.map((v) => v.name);
+    const gravar = (novos: SubreportReturnValue[]) => mutarTemplate(definirRetornosDoSubreport(caminho, novos));
+    const trocar = (i: number, patch: Partial<SubreportReturnValue>) =>
+      gravar(
+        retornos.map((r, j) => {
+          if (j !== i) return r;
+          const novo = { ...r, ...patch };
+          if (novo.calculation === undefined || novo.calculation === 'Nothing') delete novo.calculation;
+          return novo;
+        }),
+      );
+    return {
+      id: 'subreportRetornos',
+      rotulo: 'Retornos do sub-relatório',
+      no: (
+        <Stack key="subreportRetornos" gap={4} data-testid="retornos-subreport">
+          <Text size="xs" fw={600}>
+            Retornos do sub-relatório
+          </Text>
+          {retornos.map((r, i) => (
+            <Group key={i} gap={4} wrap="nowrap">
+              <CampoTexto
+                valor={r.subreportVariable}
+                onCommit={(v) => v && trocar(i, { subreportVariable: v })}
+                aria-label={`variável do sub-relatório ${i + 1}`}
+                placeholder="variável do filho"
+              />
+              <Select
+                size="xs"
+                w={110}
+                aria-label={`variável que recebe ${i + 1}`}
+                data={variaveis.includes(r.toVariable) ? variaveis : [...variaveis, r.toVariable]}
+                value={r.toVariable}
+                onChange={(v) => v && trocar(i, { toVariable: v })}
+                allowDeselect={false}
+              />
+              <Select
+                size="xs"
+                w={96}
+                aria-label={`cálculo do retorno ${i + 1}`}
+                data={CALCULOS_DO_RETORNO}
+                value={r.calculation ?? 'Nothing'}
+                onChange={(v) => trocar(i, { calculation: CALCULOS_DO_RETORNO.find((c) => c.value === v)?.value })}
+                allowDeselect={false}
+              />
+              <ActionIcon
+                size="xs"
+                variant="subtle"
+                color="red"
+                aria-label={`remover retorno ${i + 1}`}
+                onClick={() => gravar(retornos.filter((_, j) => j !== i))}
+              >
+                ×
+              </ActionIcon>
+            </Group>
+          ))}
+          <Button
+            size="compact-xs"
+            variant="default"
+            disabled={variaveis.length === 0}
+            onClick={() => gravar([...retornos, { subreportVariable: 'total', toVariable: variaveis[0]!, calculation: 'Sum' }])}
+          >
+            + retorno
+          </Button>
+          {variaveis.length === 0 && (
+            <Text size="xs" c="dimmed">
+              Declare no contrato uma variável com cálculo System para receber o valor.
+            </Text>
+          )}
+        </Stack>
+      ),
+    };
+  };
 
   // REP-11: quando a expressão é avaliada (textField e image).
   const avaliacao = (el: Avaliacao) => {
@@ -685,6 +786,7 @@ export function PainelDePropriedades() {
             </Stack>
           ),
         },
+        retornosDoSubreport(elemento.returnValues ?? []),
       );
       break;
     case 'table':
