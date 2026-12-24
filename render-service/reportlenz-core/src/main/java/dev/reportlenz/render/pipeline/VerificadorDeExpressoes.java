@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import dev.reportlenz.render.pipeline.ErroDeRender.ExpressaoProibida;
+import net.sf.jasperreports.crosstabs.JRCrosstab;
+import net.sf.jasperreports.crosstabs.JRCrosstabMeasure;
 import net.sf.jasperreports.engine.DefaultJasperReportsContext;
 import net.sf.jasperreports.engine.JRDataset;
 import net.sf.jasperreports.engine.JRExpression;
@@ -19,6 +21,8 @@ import net.sf.jasperreports.engine.JRReport;
 import net.sf.jasperreports.engine.JRVariable;
 import net.sf.jasperreports.engine.design.JasperDesign;
 import net.sf.jasperreports.engine.type.ExpressionTypeEnum;
+import net.sf.jasperreports.engine.util.JRElementsVisitor;
+import net.sf.jasperreports.engine.util.JRVisitorSupport;
 
 /**
  * Gate G7 — segurança de expressão (ADR-016, change seguranca-expressoes).
@@ -172,6 +176,21 @@ public final class VerificadorDeExpressoes {
                 v.add("subreport em local não suportado (ADR-020)");
             }
         }
+        // ADR-033 §1: a medida da crosstab instancia classe por nome como a <variable>; o visitor do JR
+        // alcança as crosstabs em qualquer banda e dentro de frames.
+        JRElementsVisitor.visitReport(design, new JRVisitorSupport() {
+            @Override
+            public void visitCrosstab(JRCrosstab crosstab) {
+                for (JRCrosstabMeasure medida : crosstab.getMeasures()) {
+                    if (medida.getIncrementerFactoryClassName() != null) {
+                        v.add("incrementerFactoryClass não permitido (medida " + medida.getName() + " da crosstab)");
+                    }
+                    if (medida.getPercentageCalculatorClassName() != null) {
+                        v.add("percentageCalculatorClass não permitido (medida " + medida.getName() + " da crosstab)");
+                    }
+                }
+            }
+        });
         List<JRDataset> datasets = new ArrayList<>();
         datasets.add(design.getMainDataset());
         datasets.addAll(design.getDatasetsList());

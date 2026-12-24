@@ -171,4 +171,44 @@ class SegurancaDeExpressoesTest {
         assertThatThrownBy(() -> compilador.compilar(jrxml))
                 .isInstanceOf(ExpressaoProibida.class).hasMessageContaining("Runtime");
     }
+
+    /** Crosstab mínima no summary, opcionalmente dentro de um frame, com atributos extras na medida. */
+    private static String crosstab(String atributosDaMedida, boolean noFrame) {
+        String elemento = """
+                <element kind="crosstab" x="0" y="0" width="555" height="80">
+                	<rowGroup name="categoria" width="100">
+                		<bucket class="java.lang.String"><expression><![CDATA[$F{categoria}]]></expression></bucket>
+                	</rowGroup>
+                	<columnGroup name="c" height="20">
+                		<bucket class="java.lang.String"><expression><![CDATA["x"]]></expression></bucket>
+                	</columnGroup>
+                	<measure name="soma" calculation="Sum" class="java.math.BigDecimal"%s>
+                		<expression><![CDATA[$F{valor}]]></expression>
+                	</measure>
+                	<cell width="60" height="20"><contents/></cell>
+                </element>""".formatted(atributosDaMedida);
+        if (noFrame) {
+            elemento = "<element kind=\"frame\" x=\"0\" y=\"0\" width=\"555\" height=\"80\">" + elemento + "</element>";
+        }
+        return """
+                <jasperReport name="x" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+                	<field name="categoria" class="java.lang.String"/>
+                	<field name="valor" class="java.math.BigDecimal"/>
+                	<summary height="80">%s</summary>
+                </jasperReport>
+                """.formatted(elemento);
+    }
+
+    @Test
+    void recusaClasseInstanciadaNaMedidaDaCrosstab() {
+        // ADR-033 §1: antes, uma fábrica do classpath compilava sem aviso (só a <variable> era coberta).
+        String fabrica = " incrementerFactoryClass=\"net.sf.jasperreports.engine.fill.JRDistinctCountExtendedIncrementerFactory\"";
+        assertThatThrownBy(() -> compilador.compilar(crosstab(fabrica, false)))
+                .isInstanceOf(ExpressaoProibida.class).hasMessageContaining("incrementerFactoryClass não permitido (medida soma da crosstab)");
+        assertThatThrownBy(() -> compilador.compilar(crosstab(fabrica, true)))
+                .isInstanceOf(ExpressaoProibida.class).hasMessageContaining("incrementerFactoryClass");
+        assertThatThrownBy(() -> compilador.compilar(crosstab(" percentageType=\"GrandTotal\" percentageCalculatorClass=\"x.Calculadora\"", false)))
+                .isInstanceOf(ExpressaoProibida.class).hasMessageContaining("percentageCalculatorClass não permitido (medida soma da crosstab)");
+        assertThat(compilador.compilar(crosstab("", false))).isNotNull();
+    }
 }
