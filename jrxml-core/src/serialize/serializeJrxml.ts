@@ -444,6 +444,9 @@ function writeElement(w: Writer, el: Element): void {
     case 'ellipse':
       writeShape(w, el, 'ellipse', [], el.pen);
       return;
+    case 'break':
+      writeShape(w, el, 'break', [['type', el.breakType]], undefined);
+      return;
     case 'image':
       writeImage(w, el);
       return;

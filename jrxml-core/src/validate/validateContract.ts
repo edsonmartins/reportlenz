@@ -147,6 +147,7 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
     case 'line':
     case 'rectangle':
     case 'ellipse':
+    case 'break':
       return;
     case 'textField':
       checkExpr(ctx, el.expression, scope, path);

@@ -17,6 +17,7 @@ import { sha256 } from '../hash/sha256.js';
 import type { Band, BandSet, Group } from '../model/bands.js';
 import type { FieldDecl, ParamDecl, VariableDecl } from '../model/contract.js';
 import type {
+  BreakElement,
   Avaliacao,
   BarcodeElement,
   Element,
@@ -358,6 +359,13 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
   ellipse: {
     descricao: 'elipse',
     propriedades: { pen: { tipo: 'objeto', objeto: 'pen', descricao: 'borda' } },
+  },
+  break: {
+    descricao: 'quebra: o que vem depois dela na banda começa na próxima página (ou coluna)',
+    propriedades: {
+      breakType: enumProp(enumDe<Valor<BreakElement['breakType']>>({ Page: true, Column: true }), 'Page (padrão) ou Column'),
+    },
+    regras: ['Ocupa só a posição vertical: use altura 1 e a largura da banda.'],
   },
   image: {
     descricao: 'imagem (logotipo); a origem vem de expressão',

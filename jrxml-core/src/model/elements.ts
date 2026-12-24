@@ -92,6 +92,13 @@ export interface Ellipse extends ElementBase {
   pen?: Pen;
 }
 
+/** Quebra de página ou de coluna (REP-13). Sem conteúdo: só a posição vertical importa. */
+export interface BreakElement extends ElementBase {
+  kind: 'break';
+  /** `type` no JRXML. Ausente = `Page`. */
+  breakType?: 'Page' | 'Column';
+}
+
 /** Imagem (logotipo). A origem vem de expressão — nunca de banco. */
 export interface ImageElement extends ElementBase, Avaliacao {
   kind: 'image';
@@ -222,6 +229,7 @@ export type Element =
   | Line
   | Rectangle
   | Ellipse
+  | BreakElement
   | ImageElement
   | BarcodeElement
   | SubreportElement

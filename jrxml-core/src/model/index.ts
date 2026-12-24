@@ -15,6 +15,7 @@ export type {
   EvaluationTime,
   PositionType,
   StretchType,
+  BreakElement,
   Ellipse,
   FrameElement,
   ImageElement,
