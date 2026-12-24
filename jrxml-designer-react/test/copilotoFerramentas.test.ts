@@ -52,7 +52,7 @@ describe('copiloto · ferramentas', () => {
     const t = fatura();
     const casos: Array<[string, unknown]> = [
       ['inserir_elemento', { banda: 'title', elemento_json: json({ kind: 'chart', bounds: { x: 0, y: 0, width: 1, height: 1 } }) }],
-      ['inserir_elemento', { banda: 'title', elemento_json: json({ kind: 'textField', bounds: { x: 0, y: 0, width: 9, height: 9 }, expression: '1', evaluationTime: 'Report' }) }],
+      ['inserir_elemento', { banda: 'title', elemento_json: json({ kind: 'textField', bounds: { x: 0, y: 0, width: 9, height: 9 }, expression: '1', hyperlinkType: 'Reference' }) }],
       ['inserir_elemento', { banda: 'lastPageFooter', elemento_json: '{}' }],
       ['inserir_elemento', { banda: 'summary', elemento_json: 'não é json' }],
       ['definir_propriedades', { caminho: 'detail[0]/0', propriedades_json: json({ textAdjust: 'Encolher' }) }],

@@ -24,6 +24,20 @@ export interface ElementBase {
   preservado?: Preservado;
 }
 
+/**
+ * Quando a expressão é avaliada (`evaluationTime` do JRXML 7; REP-11). Ausente = `Now`, na hora em que
+ * o elemento é impresso. `Report` espera o fim do relatório (o total de páginas do "Página X de Y"),
+ * `Group` o fim do grupo de `evaluationGroup`, `Auto` cada variável no seu próprio reset.
+ */
+export type EvaluationTime = 'Now' | 'Report' | 'Page' | 'Column' | 'Group' | 'Band' | 'Auto' | 'Master';
+
+/** Momento de avaliação, comum a textField e image. */
+export interface Avaliacao {
+  evaluationTime?: EvaluationTime;
+  /** Grupo cujo fim dispara a avaliação; só com `evaluationTime === 'Group'`. */
+  evaluationGroup?: string;
+}
+
 /** Texto fixo (rótulos de formulário, títulos). */
 export interface StaticText extends ElementBase {
   kind: 'staticText';
@@ -31,7 +45,7 @@ export interface StaticText extends ElementBase {
 }
 
 /** Campo de texto orientado a expressão — o elemento central do produto. */
-export interface TextField extends ElementBase {
+export interface TextField extends ElementBase, Avaliacao {
   kind: 'textField';
   /** Ex.: `$F{cliente_nome}`, `$V{total_pagina}`. */
   expression: string;
@@ -65,7 +79,7 @@ export interface Ellipse extends ElementBase {
 }
 
 /** Imagem (logotipo). A origem vem de expressão — nunca de banco. */
-export interface ImageElement extends ElementBase {
+export interface ImageElement extends ElementBase, Avaliacao {
   kind: 'image';
   /** Ex.: `$P{logo_url}` ou recurso embutido. */
   expression: string;

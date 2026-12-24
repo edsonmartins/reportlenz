@@ -55,7 +55,7 @@ describe('REP-10 · designer com o que o modelo não conhece', () => {
     const movido = atualizarBoundsDoElemento(CAMPO, { x: 40, y: 0, width: 200, height: 20 })(studio());
     const xml = serializeJrxml(movido);
     expect(xml).toContain('x="40"');
-    expect(xml).toContain('uuid="aaaa-1" positionType="Float" evaluationTime="Report"');
+    expect(xml).toContain('evaluationTime="Report" uuid="aaaa-1" positionType="Float"');
     expect(xml).toContain('<box padding="2">');
     expect(xml).toContain('<lastPageFooter height="20"/>');
   });
@@ -65,7 +65,7 @@ describe('REP-10 · designer com o que o modelo não conhece', () => {
     const elementos = t.bands.detail[0]!.elements;
     const { template } = colarElementos(t, { tipo: 'detail', indice: 0 }, elementos, 10);
     const [, , campo, frame] = template.bands.detail[0]!.elements;
-    expect(campo?.preservado?.atributos).toEqual({ positionType: 'Float', evaluationTime: 'Report' });
+    expect(campo?.preservado?.atributos).toEqual({ positionType: 'Float' });
     expect(campo?.preservado?.filhos?.map((f) => f.tag)).toEqual(['box', 'property', 'property']);
     expect(frame?.preservado).toBeUndefined();
     expect((frame as FrameElement).elements[0]?.preservado?.atributos).toEqual({ removeLineWhenBlank: 'true' });

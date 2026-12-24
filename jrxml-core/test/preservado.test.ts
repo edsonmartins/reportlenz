@@ -45,7 +45,7 @@ describe('REP-10 · JRXML do Studio abre e salva sem perder o que o modelo não 
       'keepTogether="true" reprintHeaderOnEachPage="true"',
       '<property name="com.jaspersoft.studio.layout"',
       'printRepeatedValues="false"',
-      'positionType="Float" stretchType="ElementGroupHeight" evaluationTime="Report" markup="styled" removeLineWhenBlank="true" hyperlinkType="Reference" hyperlinkTarget="Blank"',
+      'evaluationTime="Report" uuid="1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" positionType="Float" stretchType="ElementGroupHeight" markup="styled" removeLineWhenBlank="true" hyperlinkType="Reference" hyperlinkTarget="Blank"',
       '<hyperlinkReferenceExpression><![CDATA["https://exemplo.invalid/pedidos?c=" + $F{codigo}]]></hyperlinkReferenceExpression>',
       '<box padding="2">',
       '<bottomPen lineWidth="1.0" lineColor="#333333"/>',
@@ -71,7 +71,9 @@ describe('REP-10 · JRXML do Studio abre e salva sem perder o que o modelo não 
   it('o guardado fica no nó de onde veio, fora das propriedades que o designer edita', () => {
     const titulo = modelo.bands.title?.elements[0] as TextField;
     expect(titulo.kind).toBe('textField');
-    expect(titulo.preservado?.atributos).toMatchObject({ evaluationTime: 'Report', positionType: 'Float' });
+    expect(titulo.evaluationTime).toBe('Report'); // REP-11: lido pelo modelo, saiu do guardado
+    expect(titulo.preservado?.atributos).toMatchObject({ positionType: 'Float' });
+    expect(titulo.preservado?.atributos).not.toHaveProperty('evaluationTime');
     expect(titulo.preservado?.filhos?.map((f) => f.tag)).toEqual(['hyperlinkReferenceExpression', 'property', 'box', 'paragraph']);
     expect(modelo.preservado?.filhos?.map((f) => f.tag)).toEqual(['import', 'lastPageFooter']);
     expect(modelo.bands.groups[0]?.preservado?.atributos).toEqual({ keepTogether: 'true', reprintHeaderOnEachPage: 'true' });

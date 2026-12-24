@@ -17,10 +17,12 @@ import { sha256 } from '../hash/sha256.js';
 import type { Band, BandSet, Group } from '../model/bands.js';
 import type { FieldDecl, ParamDecl, VariableDecl } from '../model/contract.js';
 import type {
+  Avaliacao,
   BarcodeElement,
   Element,
   ElementBase,
   ElementKind,
+  EvaluationTime,
   ImageElement,
   Line,
   SubreportParameter,
@@ -287,6 +289,15 @@ const VARIABLE: Descritor<VariableDecl> = {
 
 // ---------------------------------------------------------------- elementos
 
+/** Momento de avaliação de textField e image (REP-11). */
+const AVALIACAO: Descritor<Avaliacao> = {
+  evaluationTime: enumProp(
+    enumDe<EvaluationTime>({ Now: true, Report: true, Page: true, Column: true, Group: true, Band: true, Auto: true, Master: true }),
+    'quando avaliar: Now (padrão) na impressão; Report no fim do relatório (total de páginas); Group no fim do grupo de evaluationGroup',
+  ),
+  evaluationGroup: { tipo: 'texto', descricao: 'nome do grupo; só com evaluationTime Group' },
+};
+
 const BASE: Descritor<ElementBase> = {
   key: { tipo: 'texto', descricao: 'identificador estável do elemento no design' },
   bounds: { tipo: 'objeto', objeto: 'bounds', descricao: 'posição e tamanho em pontos', obrigatoria: true },
@@ -311,8 +322,12 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
         'texto maior que a caixa: corta, estica a altura ou reduz a fonte',
       ),
       conditionalStyles: { tipo: 'lista', de: 'conditionalStyle', descricao: 'estilos condicionais do campo' },
+      ...AVALIACAO,
     },
-    regras: ['Dentro de $F{}/$P{}/$V{} vai só o nome declarado; formatação é sempre o pattern.'],
+    regras: [
+      'Dentro de $F{}/$P{}/$V{} vai só o nome declarado; formatação é sempre o pattern.',
+      '"Página X de Y": dois campos; o do total ($V{PAGE_NUMBER}) com evaluationTime Report.',
+    ],
   },
   line: {
     descricao: 'linha (separadores)',
@@ -341,6 +356,7 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
         'como a imagem cabe na caixa',
       ),
       onErrorType: enumProp(enumDe<Valor<ImageElement['onErrorType']>>({ Error: true, Blank: true, Icon: true }), 'imagem que falha ao carregar'),
+      ...AVALIACAO,
     },
   },
   barcode: {

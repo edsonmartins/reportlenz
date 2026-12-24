@@ -23,7 +23,7 @@ import {
   TextInput,
   Tooltip,
 } from '@mantine/core';
-import type { BarcodeElement, Element, StyleProps } from '@archbase/reportlenz-jrxml-core';
+import type { Avaliacao, BarcodeElement, Element, EvaluationTime, StyleProps } from '@archbase/reportlenz-jrxml-core';
 import { BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
@@ -35,10 +35,22 @@ import { GerenciadorDeGrupos } from './GerenciadorDeGrupos';
 import { PainelDaPagina } from './PainelDaPagina';
 import { escopoMaster } from '../expression/sugestoes';
 import { useDocumentoStore, obterBanda } from '../store/documentoStore';
-import { atualizarBoundsDoElemento, comElemento, definirEstiloDoElemento } from '../store/mutacoes';
+import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento } from '../store/mutacoes';
 import { resolverPropDeEstilo } from './heranca';
 
 const LARGURA_DO_PAINEL = 300;
+
+/** Momentos de avaliação do JR 7 (REP-11), com o rótulo que o usuário lê. */
+const MOMENTOS_DE_AVALIACAO: Array<{ value: EvaluationTime; label: string }> = [
+  { value: 'Now', label: 'Na impressão (padrão)' },
+  { value: 'Report', label: 'Fim do relatório' },
+  { value: 'Page', label: 'Fim da página' },
+  { value: 'Column', label: 'Fim da coluna' },
+  { value: 'Group', label: 'Fim do grupo' },
+  { value: 'Band', label: 'Fim da banda' },
+  { value: 'Auto', label: 'Automático (cada variável no seu reset)' },
+  { value: 'Master', label: 'Fim do relatório mestre' },
+];
 
 function normalizar(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -263,6 +275,48 @@ export function PainelDePropriedades() {
     ),
   });
 
+  // REP-11: quando a expressão é avaliada (textField e image).
+  const avaliacao = (el: Avaliacao) => {
+    const grupos = template.bands.groups.map((g) => g.name);
+    const linhasDaAvaliacao = [
+      {
+        id: 'evaluationTime',
+        rotulo: 'Avaliar em',
+        no: (
+          <Linha key="evaluationTime" id="evaluationTime" rotulo="Avaliar em">
+            <Select
+              size="xs"
+              aria-label="Avaliar em"
+              data={MOMENTOS_DE_AVALIACAO.map((m) => ({ ...m, disabled: m.value === 'Group' && grupos.length === 0 }))}
+              value={el.evaluationTime ?? 'Now'}
+              onChange={(v) => mutarTemplate(definirAvaliacao(caminho, v ?? undefined))}
+              allowDeselect={false}
+            />
+          </Linha>
+        ),
+      },
+    ];
+    if (el.evaluationTime === 'Group') {
+      linhasDaAvaliacao.push({
+        id: 'evaluationGroup',
+        rotulo: 'Grupo da avaliação',
+        no: (
+          <Linha key="evaluationGroup" id="evaluationGroup" rotulo="Grupo da avaliação">
+            <Select
+              size="xs"
+              aria-label="Grupo da avaliação"
+              data={grupos}
+              value={el.evaluationGroup ?? null}
+              onChange={(v) => v && mutarTemplate(definirAvaliacao(caminho, 'Group', v))}
+              allowDeselect={false}
+            />
+          </Linha>
+        ),
+      });
+    }
+    return linhasDaAvaliacao;
+  };
+
   const linhas: Array<{ id: string; rotulo: string; no: ReactNode }> = [
     // ---- posição e tamanho (sempre locais)
     numero('x', 'X (pt)', b.x, (v) => mudarBounds({ x: v })),
@@ -397,6 +451,7 @@ export function PainelDePropriedades() {
             </Linha>
           ),
         },
+        ...avaliacao(elemento),
       );
       break;
     case 'image':
@@ -418,6 +473,7 @@ export function PainelDePropriedades() {
             </Linha>
           ),
         },
+        ...avaliacao(elemento),
       );
       break;
     case 'barcode':

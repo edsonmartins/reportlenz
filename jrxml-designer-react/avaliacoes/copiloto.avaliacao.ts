@@ -13,7 +13,7 @@
  * `comparar-modelos.sh`. Nenhum dado real: só os payloads de exemplo do catálogo.
  */
 import { writeFileSync } from 'node:fs';
-import type { Element, ReportTemplate } from '@archbase/reportlenz-jrxml-core';
+import type { Element, ReportTemplate, TextField } from '@archbase/reportlenz-jrxml-core';
 import { REFERENCIA_FATURA, REFERENCIA_LISTAGEM_VENDAS } from '@archbase/reportlenz-jrxml-core';
 import { expect, it } from 'vitest';
 import { criarClienteDaApi } from '../src/api/cliente';
@@ -86,6 +86,22 @@ const CASOS: Caso[] = [
         (x) => x.kind === 'textField' && x.expression.includes(`$V{${v.name}}`),
       );
       return se(!!campo, 'rodapé do grupo sem campo com a variável');
+    },
+  },
+  {
+    // REP-11: o total de páginas só existe no fim do relatório.
+    nome: '"Página X de Y" no rodapé',
+    modelo: REFERENCIA_FATURA,
+    pedido: 'No pageFooter, à direita, mostre "Página X de Y", com o número da página atual e o total de páginas.',
+    aceite: ({ template }) => {
+      const campos = elementos(template, { tipo: 'secao', secao: 'pageFooter' }).filter(
+        (x): x is TextField => x.kind === 'textField' && x.expression.includes('$V{PAGE_NUMBER}'),
+      );
+      if (!campos.some((c) => (c.evaluationTime ?? 'Now') === 'Now')) return 'sem campo da página atual (avaliado na impressão)';
+      return se(
+        campos.some((c) => c.evaluationTime === 'Report'),
+        `sem campo do total com evaluationTime Report: ${json(campos.map((c) => c.evaluationTime ?? 'Now'))}`,
+      );
     },
   },
   {
