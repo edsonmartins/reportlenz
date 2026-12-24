@@ -22,7 +22,7 @@ import { PublishWizard } from '../publish/PublishWizard';
 import { useCanvasStore } from '../store/canvasStore';
 import type { CaminhoDeBanda } from '../store/documentoStore';
 import { useDocumentoStore } from '../store/documentoStore';
-import { bandaComum } from '../store/mutacoes';
+import { bandaComum, crosstabDosCampos } from '../store/mutacoes';
 import { criarTemplateEmBranco } from '../galeria/Galeria';
 import { codenameDoRegistro, useIntegracao } from './integracao';
 
@@ -107,6 +107,8 @@ function BarraDoCanvas() {
         : undefined;
   const pizzaDasLinhas = graficoDosCampos('pie', campos ?? []);
   const barrasDasLinhas = graficoDosCampos('bar', campos ?? []);
+  const larguraDaColuna = useDocumentoStore((s) => s.template?.pageFormat.columnWidth);
+  const crosstabDasLinhas = crosstabDosCampos(campos ?? [], undefined, larguraDaColuna);
 
   return (
     <Group gap="xs" px="md" py={6} style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}>
@@ -213,6 +215,23 @@ function BarraDoCanvas() {
                 <Menu.Item onClick={() => instancia.documento.getState().inserirElemento(pizza)}>{`Pizza de $F{${c.name}}`}</Menu.Item>
                 <Menu.Item onClick={() => instancia.documento.getState().inserirElemento(barras)}>{`Barras de $F{${c.name}}`}</Menu.Item>
               </Fragment>
+            ) : null;
+          })}
+          {/* REP-20 (ADR-033 §4): tabela cruzada das linhas do relatório ou de um campo-coleção. */}
+          <Menu.Label>Tabela cruzada</Menu.Label>
+          {!crosstabDasLinhas ? (
+            <Menu.Item disabled>Tabela cruzada das linhas: declare dois campos texto e um numérico</Menu.Item>
+          ) : !bandaDoResumo ? (
+            <Menu.Item disabled>Tabela cruzada das linhas: crie o summary ou selecione um rodapé de grupo</Menu.Item>
+          ) : (
+            <Menu.Item onClick={() => instancia.documento.getState().inserirElemento(crosstabDasLinhas, bandaDoResumo)}>
+              Tabela cruzada das linhas do relatório
+            </Menu.Item>
+          )}
+          {colecoes.map((c) => {
+            const x = crosstabDosCampos(campos ?? [], c, larguraDaColuna);
+            return x ? (
+              <Menu.Item key={c.name} onClick={() => instancia.documento.getState().inserirElemento(x)}>{`Tabela cruzada de $F{${c.name}}`}</Menu.Item>
             ) : null;
           })}
           <Menu.Label>Código de barras (perfis pt-BR)</Menu.Label>

@@ -29,8 +29,15 @@ Entrega em três PRs (ADR-033 §6):
    - **catálogo da IA:** `crosstab`, `crosstabGroup`, `crosstabMeasure`, `crosstabCell` e
      `crosstabContents`. O resumo coube em 17.992 caracteres enxugando descrições, e o teto de 18 mil
      ficou como estava.
-3. **Designer e avaliação (PR seguinte):** grade no canvas, `EditorDeCrosstab` no painel, paleta e o
-   caso da avaliação ao vivo.
+3. **Designer e avaliação (PR 3):**
+   - grade de amostra no canvas;
+   - `EditorDeCrosstab` no painel: origem, campo e total dos grupos, campo e cálculo da medida, expressão
+     das células;
+   - paleta com "Tabela cruzada das linhas do relatório" e "Tabela cruzada de $F{coleção}";
+   - resumo no contexto do copiloto;
+   - caso da avaliação ao vivo.
+   A largura do elemento é a da coluna da página e nunca encolhe: a Library usa essa largura como espaço
+   da grade.
 
 ## Impact
 - Affected specs: `jrxml-core` (ADDED: tabela cruzada), `designer` (ADDED, no PR 3)

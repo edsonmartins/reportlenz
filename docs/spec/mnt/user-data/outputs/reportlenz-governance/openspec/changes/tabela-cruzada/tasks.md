@@ -7,6 +7,6 @@
 - [x] 2.3 Core: catálogo da IA; resumo dentro do teto de 18k
 - [x] 2.4 Testes do core (`test/crosstab.test.ts`) e fixture do Studio (`studio-crosstab.jrxml` → harness)
 - [x] 2.5 Engine: `CrosstabTest` (totais no fill restrito; G7) e `PreservadoDoStudioTest` com a crosstab
-- [ ] 3.1 Designer: grade no canvas, `EditorDeCrosstab`, paleta, mutações, copiloto
-- [ ] 3.2 Testes do designer
-- [ ] 3.3 Avaliação ao vivo: caso da tabela cruzada
+- [x] 3.1 Designer: grade no canvas, `EditorDeCrosstab`, paleta, mutações, copiloto (crosstab sem células ganha as de dados e total)
+- [x] 3.2 Testes do designer (`test/crosstab.test.tsx`) e o JRXML gerado pelo designer compilado e preenchido na Library 7.1.1
+- [x] 3.3 Avaliação ao vivo: caso "total por categoria e cliente numa tabela cruzada no summary"

@@ -205,6 +205,27 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-20 (ADR-033): tabela cruzada das linhas do relatório.
+    nome: 'total por categoria e cliente numa tabela cruzada no summary',
+    modelo: REFERENCIA_FATURA,
+    pedido:
+      'No summary, acrescente uma tabela cruzada das linhas do relatório: categoria ($F{categoria}) nas linhas, cliente ($F{cliente_nome}) nas colunas e a soma do total ($F{total}) nas células, com total por linha e por coluna.',
+    aceite: ({ template }) => {
+      const x = elementos(template, { tipo: 'secao', secao: 'summary' }).find((e) => e.kind === 'crosstab');
+      if (x?.kind !== 'crosstab') return 'summary sem crosstab';
+      const total = (g: { totalPosition?: string } | undefined) => (g?.totalPosition ?? 'None') !== 'None';
+      const ok =
+        x.datasetField === undefined &&
+        (x.rowGroups[0]?.bucketExpression ?? '').includes('$F{categoria}') &&
+        (x.columnGroups[0]?.bucketExpression ?? '').includes('$F{cliente_nome}') &&
+        x.measures[0]?.calculation === 'Sum' &&
+        (x.measures[0]?.valueExpression ?? '').includes('$F{total}') &&
+        total(x.rowGroups[0]) &&
+        total(x.columnGroups[0]);
+      return se(ok, `crosstab ${json({ linhas: x.rowGroups, colunas: x.columnGroups, medidas: x.measures, celulas: x.cells.length })}`);
+    },
+  },
+  {
     // REP-21: hyperlink e marcador do PDF.
     nome: 'logo com link e título no sumário do PDF',
     modelo: REFERENCIA_FATURA,
