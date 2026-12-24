@@ -463,8 +463,16 @@ function parseElementBase(ctx: Ctx, node: XmlNode, path: string) {
     ...opt('styleRef', attr(node, 'style')),
     ...(Object.keys(style).length > 0 ? { style } : {}),
     ...opt('printWhenExpression', text(child(node, 'printWhenExpression'))),
+    ...opt('positionType', oneOf(ctx, attr(node, 'positionType'), POSITION_TYPES, 'positionType', path)),
+    ...opt('stretchType', oneOf(ctx, attr(node, 'stretchType'), STRETCH_TYPES, 'stretchType', path)),
+    ...opt('removeLineWhenBlank', boolAttr(node, 'removeLineWhenBlank')),
+    ...opt('printRepeatedValues', boolAttr(node, 'printRepeatedValues')),
   };
 }
+
+/** `positionType` e `stretchType` do JRXML 7 (REP-12); os `RelativeTo*` antigos o loader da 7.x recusa. */
+const POSITION_TYPES = ['FixRelativeToTop', 'Float', 'FixRelativeToBottom'] as const;
+const STRETCH_TYPES = ['NoStretch', 'ContainerHeight', 'ContainerBottom', 'ElementGroupHeight', 'ElementGroupBottom'] as const;
 
 const EVALUATION_TIMES = ['Now', 'Report', 'Page', 'Column', 'Group', 'Band', 'Auto', 'Master'] as const;
 const ATRIBUTOS_DE_AVALIACAO = ['evaluationTime', 'evaluationGroup'] as const;
@@ -478,7 +486,20 @@ function parseAvaliacao(ctx: Ctx, node: XmlNode, path: string): Avaliacao {
 }
 
 /** Atributos que `parseElementBase` lê, comuns a todo `<element>`. */
-const ATRIBUTOS_DA_BASE = ['kind', 'key', 'x', 'y', 'width', 'height', 'style', ...ATRIBUTOS_DE_ESTILO] as const;
+const ATRIBUTOS_DA_BASE = [
+  'kind',
+  'key',
+  'x',
+  'y',
+  'width',
+  'height',
+  'style',
+  ...ATRIBUTOS_DE_ESTILO,
+  'positionType',
+  'stretchType',
+  'removeLineWhenBlank',
+  'printRepeatedValues',
+] as const;
 
 /** O que cada kind lê além da base (e do `<printWhenExpression>`); o resto é guardado (REP-10). */
 const CONHECIDOS_POR_KIND: Record<string, { atributos: readonly string[]; filhos: readonly string[] }> = {

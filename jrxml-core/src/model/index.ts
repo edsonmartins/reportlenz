@@ -13,6 +13,8 @@ export type {
   Avaliacao,
   ElementKind,
   EvaluationTime,
+  PositionType,
+  StretchType,
   Ellipse,
   FrameElement,
   ImageElement,

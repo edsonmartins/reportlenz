@@ -105,6 +105,21 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-12: o que está abaixo de um texto que estica precisa flutuar.
+    nome: 'elementos descem quando o nome cresce',
+    modelo: REFERENCIA_FATURA,
+    pedido:
+      'No detail, o nome do cliente estica quando é longo e acaba sobrepondo o que está abaixo. Faça a tabela e a elipse abaixo dele descerem junto.',
+    aceite: ({ template }) => {
+      const abaixo = elementos(template, { tipo: 'detail', indice: 0 }).filter((x) => x.kind === 'table' || x.kind === 'ellipse');
+      if (abaixo.length !== 2) return `tabela e elipse: ${abaixo.length} no detail`;
+      return se(
+        abaixo.every((x) => x.positionType === 'Float'),
+        `positionType ${json(abaixo.map((x) => x.positionType ?? 'FixRelativeToTop'))}`,
+      );
+    },
+  },
+  {
     nome: 'campo novo no contrato e no cabeçalho',
     modelo: REFERENCIA_FATURA,
     pedido: 'Adicione um field "cliente_cnpj" (texto) ao contrato e mostre-o no pageHeader ao lado do texto que já existe.',

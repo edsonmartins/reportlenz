@@ -13,9 +13,11 @@ import type {
   EvaluationTime,
   FieldDecl,
   PageFormat,
+  PositionType,
   Preservado,
   ReportTemplate,
   Style,
+  StretchType,
   StyleProps,
   TableColumn,
   TableElement,
@@ -823,5 +825,29 @@ export function definirAvaliacao(caminho: CaminhoDeElemento, evaluationTime: Eva
       if (evaluationTime !== 'Group') return { ...copia, evaluationTime };
       const grupo = evaluationGroup ?? el.evaluationGroup ?? template.bands.groups[0]?.name;
       return grupo === undefined ? { ...copia, evaluationTime } : { ...copia, evaluationTime, evaluationGroup: grupo };
+    });
+}
+
+/** Atributos de posição e esticamento (REP-12), com o padrão do engine para cada um. */
+export interface LayoutDoElemento {
+  positionType?: PositionType;
+  stretchType?: StretchType;
+  removeLineWhenBlank?: boolean;
+  printRepeatedValues?: boolean;
+}
+const PADRAO_DO_LAYOUT: Required<LayoutDoElemento> = {
+  positionType: 'FixRelativeToTop',
+  stretchType: 'NoStretch',
+  removeLineWhenBlank: false,
+  printRepeatedValues: true,
+};
+
+/** Grava um atributo de layout; o valor padrão (ou undefined) remove o atributo, e o XML fica limpo. */
+export function definirLayout<K extends keyof LayoutDoElemento>(caminho: CaminhoDeElemento, prop: K, valor: LayoutDoElemento[K]) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) => {
+      const copia = { ...el };
+      delete copia[prop];
+      return valor === undefined || valor === PADRAO_DO_LAYOUT[prop] ? copia : { ...copia, [prop]: valor };
     });
 }

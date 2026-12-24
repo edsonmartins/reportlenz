@@ -25,6 +25,8 @@ import type {
   EvaluationTime,
   ImageElement,
   Line,
+  PositionType,
+  StretchType,
   SubreportParameter,
   TableCell,
   TableColumn,
@@ -304,6 +306,16 @@ const BASE: Descritor<ElementBase> = {
   styleRef: { tipo: 'texto', descricao: 'nome de um estilo do relatório' },
   style: { tipo: 'objeto', objeto: 'style', descricao: 'sobrescritas locais (vencem o styleRef)' },
   printWhenExpression: { tipo: 'expressao', descricao: 'imprime só quando verdadeira' },
+  positionType: enumProp(
+    enumDe<PositionType>({ FixRelativeToTop: true, Float: true, FixRelativeToBottom: true }),
+    'quando algo acima estica: FixRelativeToTop (padrão) fica; Float desce junto; FixRelativeToBottom mantém a distância do fim da banda',
+  ),
+  stretchType: enumProp(
+    enumDe<StretchType>({ NoStretch: true, ContainerHeight: true, ContainerBottom: true, ElementGroupHeight: true, ElementGroupBottom: true }),
+    'esticar junto: NoStretch (padrão); ContainerHeight acompanha a altura da banda (molduras e linhas verticais)',
+  ),
+  removeLineWhenBlank: { tipo: 'booleano', descricao: 'some com a faixa do elemento quando ele sai em branco' },
+  printRepeatedValues: { tipo: 'booleano', descricao: 'false: imprime o valor só quando muda (padrão true)' },
 };
 
 const ELEMENTOS: CatalogoParaIa['elementos'] = {
