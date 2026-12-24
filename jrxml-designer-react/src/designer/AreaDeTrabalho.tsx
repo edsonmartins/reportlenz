@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { PainelDoCopiloto } from '../copiloto/PainelDoCopiloto';
 import { Canvas } from '../canvas/Canvas';
 import { BIBLIOTECA_DE_BLOCOS } from '../blocos/biblioteca';
-import { PRESETS_DE_ELEMENTO, tabelaDaColecao } from '../palette/inserir';
+import { PRESETS_DE_ELEMENTO, listaDaColecao, tabelaDaColecao } from '../palette/inserir';
 import { ReportChecker } from '../checker/ReportChecker';
 import { DataContractPanel } from '../contrato/DataContractPanel';
 import { Galeria } from '../galeria/Galeria';
@@ -167,6 +167,17 @@ function BarraDoCanvas() {
                 onClick={() => instancia.documento.getState().inserirElemento(tabelaDaColecao(c))}
               >
                 {c.itemFields?.length ? `Tabela de $F{${c.name}}` : `Tabela de $F{${c.name}} (sem campos de item)`}
+              </Menu.Item>
+            ))
+          )}
+          {/* REP-18: a lista também pede o campo-coleção; o bloco repetido é livre. */}
+          <Menu.Label>Lista (bloco livre por item da coleção)</Menu.Label>
+          {colecoes.length === 0 ? (
+            <Menu.Item disabled>Lista: declare um campo collection no contrato</Menu.Item>
+          ) : (
+            colecoes.map((c) => (
+              <Menu.Item key={c.name} onClick={() => instancia.documento.getState().inserirElemento(listaDaColecao(c))}>
+                {c.itemFields?.length ? `Lista de $F{${c.name}}` : `Lista de $F{${c.name}} (vazia)`}
               </Menu.Item>
             ))
           )}

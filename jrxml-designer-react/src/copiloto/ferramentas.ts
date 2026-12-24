@@ -350,7 +350,7 @@ const EXECUTORES: Record<NomeDaFerramenta, (t: ReportTemplate, a: Args) => Saida
     const alvo = obterBanda(t, banda);
     if (!alvo) throw new Recusa(`a banda ${String(a.banda)} não existe (crie com definir_banda)`);
     const elemento = lerJson(a.elemento_json, 'elemento_json');
-    if (elemento.kind === 'frame' && elemento.elements === undefined) elemento.elements = [];
+    if ((elemento.kind === 'frame' || elemento.kind === 'list') && elemento.elements === undefined) elemento.elements = [];
     if (elemento.kind === 'subreport' && elemento.parameters === undefined) elemento.parameters = [];
     recusarSe(conferirElemento(elemento));
     const r = colarElementos(t, banda, [elemento as unknown as Element], 0);

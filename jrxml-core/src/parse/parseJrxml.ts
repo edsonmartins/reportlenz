@@ -663,6 +663,7 @@ function parseComponent(ctx: Ctx, node: XmlNode, path: string): Element | undefi
   }
 
   if (componentKind === 'table') return parseTable(ctx, node, component, path);
+  if (componentKind === 'list') return parseList(ctx, node, component, path);
 
   err(ctx, 'UNSUPPORTED_ELEMENT', `component fora do subconjunto suportado: "${componentKind}"`, `${path}/component`);
   return undefined;
@@ -675,9 +676,29 @@ function parseComponent(ctx: Ctx, node: XmlNode, path: string): Element | undefi
  */
 function parseTable(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): Element | undefined {
   const componentPath = `${path}/component`;
+  const datasetField = lerCampoDaColecao(ctx, component, componentPath, 'tabela');
+  if (datasetField === undefined) return undefined;
+
+  const columns = parseColunas(ctx, component, componentPath);
+
+  return {
+    kind: 'table',
+    ...parseElementBase(ctx, node, path),
+    datasetField,
+    columns,
+    ...opt('preservadoDoComponente', preservar(component, ['kind'], ['datasetRun', 'column'])),
+  };
+}
+
+/**
+ * Push (ADR-003) da tabela e da lista: o `<dataSourceExpression>` do datasetRun DEVE referenciar um
+ * campo-coleção do contrato (`$F{...}`), e os campos do `<dataset>` referenciado viram `itemFields`
+ * desse campo. Devolve o nome do campo, ou `undefined` (com erro) quando não há como ligar.
+ */
+function lerCampoDaColecao(ctx: Ctx, component: XmlNode, componentPath: string, rotulo: 'tabela' | 'lista'): string | undefined {
   const datasetRun = child(component, 'datasetRun');
   if (!datasetRun) {
-    err(ctx, 'INVALID_ATTRIBUTE', 'tabela sem <datasetRun>', componentPath);
+    err(ctx, 'INVALID_ATTRIBUTE', `${rotulo} sem <datasetRun>`, componentPath);
     return undefined;
   }
 
@@ -687,14 +708,13 @@ function parseTable(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): 
     err(
       ctx,
       'INVALID_ATTRIBUTE',
-      'tabela deve ser alimentada por campo-coleção do contrato via $F{...} no <dataSourceExpression> (Push, ADR-003)',
+      `${rotulo} deve ser alimentada por campo-coleção do contrato via $F{...} no <dataSourceExpression> (Push, ADR-003)`,
       `${componentPath}/datasetRun`,
     );
     return undefined;
   }
   const datasetField = fieldRef[1];
 
-  // Liga os campos do subDataset como itemFields do campo-coleção do contrato.
   const subDataset = attr(datasetRun, 'subDataset');
   const contractField = ctx.contractFields.find((f) => f.name === datasetField);
   if (subDataset !== undefined) {
@@ -705,15 +725,41 @@ function parseTable(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): 
       contractField.itemFields = datasetFields;
     }
   }
+  return datasetField;
+}
 
-  const columns = parseColunas(ctx, component, componentPath);
+/**
+ * Lista (`jr:list`, REP-18): bloco livre repetido por item. O `ignoreWidth` vem como filho
+ * (`<ignoreWidth>true</ignoreWidth>`), a forma que o `JRXmlWriter` da 7.1.1 emite.
+ */
+function parseList(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): Element | undefined {
+  const componentPath = `${path}/component`;
+  const datasetField = lerCampoDaColecao(ctx, component, componentPath, 'lista');
+  if (datasetField === undefined) return undefined;
+
+  const contents = child(component, 'contents');
+  if (!contents) {
+    err(ctx, 'INVALID_ATTRIBUTE', 'lista sem <contents>', componentPath);
+    return undefined;
+  }
+  const contentsPath = `${componentPath}/contents`;
+  const contentsHeight = numAttr(ctx, contents, 'height', contentsPath);
+  if (contentsHeight === undefined) {
+    err(ctx, 'INVALID_ATTRIBUTE', 'lista sem altura em <contents height>', contentsPath);
+  }
+  const ignoreWidth = text(child(component, 'ignoreWidth'));
 
   return {
-    kind: 'table',
+    kind: 'list',
     ...parseElementBase(ctx, node, path),
     datasetField,
-    columns,
-    ...opt('preservadoDoComponente', preservar(component, ['kind'], ['datasetRun', 'column'])),
+    contentsHeight: contentsHeight ?? 0,
+    ...opt('contentsWidth', numAttr(ctx, contents, 'width', contentsPath)),
+    ...opt('printOrder', oneOf(ctx, attr(component, 'printOrder'), ['Vertical', 'Horizontal'] as const, 'printOrder', componentPath)),
+    ...opt('ignoreWidth', ignoreWidth === undefined ? undefined : ignoreWidth.trim() === 'true'),
+    elements: parseElements(ctx, contents, contentsPath),
+    ...opt('preservadoDoComponente', preservar(component, ['kind', 'printOrder'], ['datasetRun', 'contents', 'ignoreWidth'])),
+    ...opt('preservadoDoConteudo', preservar(contents, ['width', 'height'], ['element'])),
   };
 }
 

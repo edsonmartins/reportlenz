@@ -29,6 +29,7 @@ import type {
   BarcodeType,
   Element,
   EvaluationTime,
+  ListElement,
   PositionType,
   StretchType,
   StyleProps,
@@ -47,6 +48,7 @@ import { PainelDaPagina } from './PainelDaPagina';
 import { escopoMaster } from '../expression/sugestoes';
 import { useDocumentoStore, obterBanda } from '../store/documentoStore';
 import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento, definirLayout, definirRetornosDoSubreport } from '../store/mutacoes';
+import { comCampoNaLista } from '../palette/inserir';
 import { resolverPropDeEstilo } from './heranca';
 
 const LARGURA_DO_PAINEL = 300;
@@ -816,6 +818,109 @@ export function PainelDePropriedades() {
         no: <EditorDeTabela key="tabela" caminho={caminho} tabela={elemento} />,
       });
       break;
+    case 'list': {
+      // REP-18: coleção, ordem, tamanho da repetição e campos do item.
+      const lista = elemento;
+      const colecoes = template.dataContract.fields.filter((f) => f.type === 'collection');
+      const itemFields = colecoes.find((c) => c.name === lista.datasetField)?.itemFields ?? [];
+      const mudarLista = (atualizar: (l: ListElement) => ListElement) => mudarElemento((el) => (el.kind === 'list' ? atualizar(el) : el));
+      linhas.push(
+        {
+          id: 'datasetField',
+          rotulo: 'Coleção',
+          no: (
+            <Linha key="datasetField" id="datasetField" rotulo="Coleção">
+              <Select
+                size="xs"
+                aria-label="Coleção da lista"
+                data={colecoes.map((c) => ({ value: c.name, label: `$F{${c.name}}` }))}
+                value={lista.datasetField}
+                onChange={(v) => v && mudarLista((l) => ({ ...l, datasetField: v }))}
+                allowDeselect={false}
+              />
+            </Linha>
+          ),
+        },
+        {
+          id: 'printOrder',
+          rotulo: 'Ordem',
+          no: (
+            <Linha key="printOrder" id="printOrder" rotulo="Ordem">
+              <Select
+                size="xs"
+                aria-label="Ordem da lista"
+                data={[
+                  { value: 'Vertical', label: 'Um abaixo do outro (padrão)' },
+                  { value: 'Horizontal', label: 'Lado a lado' },
+                ]}
+                value={lista.printOrder ?? 'Vertical'}
+                onChange={(v) =>
+                  mudarLista((l) => {
+                    const copia = { ...l };
+                    delete copia.printOrder;
+                    // ignoreWidth só vale no Horizontal.
+                    delete copia.ignoreWidth;
+                    return v === 'Horizontal' ? { ...copia, printOrder: 'Horizontal', ...(l.ignoreWidth !== undefined ? { ignoreWidth: l.ignoreWidth } : {}) } : copia;
+                  })
+                }
+                allowDeselect={false}
+              />
+            </Linha>
+          ),
+        },
+        numero('contentsHeight', 'Altura da repetição', lista.contentsHeight, (v) => mudarLista((l) => ({ ...l, contentsHeight: v }))),
+        numero('contentsWidth', 'Largura da repetição', lista.contentsWidth ?? lista.bounds.width, (v) => mudarLista((l) => ({ ...l, contentsWidth: v }))),
+      );
+      if (lista.printOrder === 'Horizontal') {
+        linhas.push({
+          id: 'ignoreWidth',
+          rotulo: 'Usar a largura da página',
+          no: (
+            <Linha key="ignoreWidth" id="ignoreWidth" rotulo="Usar a largura da página">
+              <Checkbox
+                size="xs"
+                aria-label="Usar a largura da página"
+                checked={lista.ignoreWidth ?? false}
+                onChange={(e) => {
+                  const marcado = e.currentTarget.checked;
+                  mudarLista((l) => {
+                    const copia = { ...l };
+                    delete copia.ignoreWidth;
+                    return marcado ? { ...copia, ignoreWidth: true } : copia;
+                  });
+                }}
+              />
+            </Linha>
+          ),
+        });
+      }
+      linhas.push({
+        id: 'camposDaLista',
+        rotulo: 'Campos do item',
+        no: (
+          <Linha key="camposDaLista" id="camposDaLista" rotulo="Campos do item">
+            <Stack gap={4}>
+              <Text size="xs" c="dimmed" data-testid="campos-da-lista">
+                {lista.elements.length === 0 ? 'Nenhum campo no bloco repetido' : `${lista.elements.length} elemento(s) no bloco repetido`}
+              </Text>
+              <Select
+                size="xs"
+                aria-label="Adicionar campo do item"
+                placeholder={itemFields.length ? '+ campo do item' : 'Coleção sem campos de item'}
+                disabled={itemFields.length === 0}
+                data={itemFields.map((f) => ({ value: f.name, label: `$F{${f.name}}` }))}
+                value={null}
+                onChange={(v) => {
+                  const campo = itemFields.find((f) => f.name === v);
+                  if (campo) mudarLista((l) => comCampoNaLista(l, campo));
+                }}
+              />
+            </Stack>
+          </Linha>
+        ),
+      });
+      break;
+    }
     case 'break':
       linhas.push({
         id: 'breakType',

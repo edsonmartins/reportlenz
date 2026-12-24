@@ -92,6 +92,7 @@ function linhaDoElemento(el: Element): string {
   }
   if (el.kind === 'table') partes.push(`colunas=${el.columns.length}`);
   if (el.kind === 'frame') partes.push(`filhos=${el.elements.length}`);
+  if (el.kind === 'list') partes.push(`filhos=${el.elements.length}`);
   return partes.join(' ');
 }
 
@@ -110,7 +111,7 @@ function linhasDaColuna(col: ColunaDeTabela, recuo: string, indice: string): str
 
 function linhasDoElemento(el: Element, rotulo: string, recuo: string): string[] {
   const linhas = [`${recuo}${rotulo} ${linhaDoElemento(el)}`];
-  if (el.kind === 'frame') {
+  if (el.kind === 'frame' || el.kind === 'list') {
     el.elements.forEach((filho, i) => linhas.push(...linhasDoElemento(filho, `filho ${i}`, `${recuo}    `)));
   }
   if (el.kind === 'table') {

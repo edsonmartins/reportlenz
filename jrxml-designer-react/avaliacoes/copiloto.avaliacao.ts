@@ -176,6 +176,18 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-18: lista (jr:list) alimentada pela coleção.
+    nome: 'descrições dos itens numa lista no summary',
+    modelo: REFERENCIA_FATURA,
+    pedido: 'No summary, acrescente uma lista (componente list) alimentada pela coleção itens que mostre a descricao de cada item, um abaixo do outro.',
+    aceite: ({ template }) => {
+      const l = elementos(template, { tipo: 'secao', secao: 'summary' }).find((x) => x.kind === 'list');
+      if (l?.kind !== 'list') return 'summary sem list';
+      const usaDescricao = l.elements.some((e) => e.kind === 'textField' && e.expression.includes('$F{descricao}'));
+      return se(l.datasetField === 'itens' && usaDescricao && (l.printOrder ?? 'Vertical') === 'Vertical', `list ${json({ campo: l.datasetField, ordem: l.printOrder, filhos: l.elements.length })}`);
+    },
+  },
+  {
     nome: 'campo novo no contrato e no cabeçalho',
     modelo: REFERENCIA_FATURA,
     pedido: 'Adicione um field "cliente_cnpj" (texto) ao contrato e mostre-o no pageHeader ao lado do texto que já existe.',
