@@ -148,6 +148,13 @@ function BarraDoCanvas() {
               {p.rotulo}
             </Menu.Item>
           ))}
+          {/* REP-17: atalhos de paginação e data. */}
+          <Menu.Label>Paginação e data</Menu.Label>
+          {PRESETS_DE_ELEMENTO.filter((p) => p.grupo === 'paginação').map((p) => (
+            <Menu.Item key={p.rotulo} onClick={() => instancia.documento.getState().inserirElemento(p.criar())}>
+              {p.rotulo}
+            </Menu.Item>
+          ))}
           {/* REP-16: a tabela pede o campo-coleção do contrato. */}
           <Menu.Label>Tabela (campo-coleção do contrato)</Menu.Label>
           {colecoes.length === 0 ? (

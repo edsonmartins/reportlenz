@@ -4,6 +4,7 @@ import { parseJrxml, serializeJrxml } from '@archbase/reportlenz-jrxml-core';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
+import { PRESETS_DE_ELEMENTO } from '../src/palette/inserir';
 import { useCanvasStore } from '../src/store/canvasStore';
 import { useDocumentoStore, validarDocumento } from '../src/store/documentoStore';
 
@@ -103,5 +104,38 @@ describe('REP-16 · paleta com elipse, frame e tabela', () => {
     abrir(relatorio(''));
     fireEvent.click(screen.getByRole('button', { name: '+ Inserir' }));
     expect(await screen.findByRole('menuitem', { name: 'Declare um campo collection no contrato' })).toBeDisabled();
+  });
+});
+
+describe('REP-17 · atalhos de paginação e data', () => {
+  beforeEach(() => {
+    useDocumentoStore.getState().fecharDocumento();
+    useCanvasStore.setState({ zoom: 1, mostrarGrid: false, passoGridMm: 5, snapAtivo: false, guiasDeSnap: null });
+  });
+
+  const preset = (rotulo: string) => PRESETS_DE_ELEMENTO.find((p) => p.rotulo === rotulo)!;
+
+  it('cada atalho passa na validação e sai na forma que o AtalhosDePaginacaoTest preenche', () => {
+    const base = relatorio('');
+    const rodape = PRESETS_DE_ELEMENTO.filter((p) => p.grupo === 'paginação').map((p) => p.criar());
+    expect(rodape.map((e) => e.kind)).toEqual(['textField', 'textField', 'frame', 'textField']);
+    const t: ReportTemplate = { ...base, bands: { ...base.bands, pageFooter: { height: 20, splitType: 'Stretch', elements: rodape } } };
+    expect(validarDocumento(t)).toEqual([]);
+
+    const xml = serializeJrxml(t);
+    expect(xml).toContain('<element kind="textField" x="5" y="2" width="40" height="16" evaluationTime="Report">');
+    expect(xml).toContain('<element kind="textField" x="0" y="0" width="110" height="16" hTextAlign="Right">');
+    expect(xml).toContain('<expression><![CDATA["Página " + $V{PAGE_NUMBER} + " de"]]></expression>');
+    expect(xml).toContain('<element kind="textField" x="110" y="0" width="50" height="16" evaluationTime="Report">');
+    expect(xml).toContain('<expression><![CDATA[" " + $V{PAGE_NUMBER}]]></expression>');
+    expect(xml).toContain('width="120" height="16" pattern="dd/MM/yyyy HH:mm">');
+    expect(xml).toContain('<expression><![CDATA[new java.util.Date()]]></expression>');
+  });
+
+  it('"Página X de Y" entra pela paleta', async () => {
+    abrir(relatorio(''));
+    await inserir('Página X de Y');
+    expect(elementos()[0]).toMatchObject({ kind: 'frame', elements: [{ kind: 'textField' }, { kind: 'textField', evaluationTime: 'Report' }] });
+    expect(preset('Total de páginas').criar()).toMatchObject({ evaluationTime: 'Report' });
   });
 });
