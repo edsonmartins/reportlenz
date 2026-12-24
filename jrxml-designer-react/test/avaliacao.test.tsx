@@ -2,7 +2,7 @@ import { MantineProvider } from '@mantine/core';
 import type { ReportTemplate, TextField } from '@archbase/reportlenz-jrxml-core';
 import { parseJrxml, serializeJrxml } from '@archbase/reportlenz-jrxml-core';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { contextoDoRelatorio } from '../src/copiloto/contexto';
 import { executarFerramenta } from '../src/copiloto/ferramentas';
@@ -35,6 +35,11 @@ const TOTAL: CaminhoDeElemento = { banda: { tipo: 'secao', secao: 'pageFooter' }
 const campo = (t: ReportTemplate | null | undefined) => t?.bands.pageFooter?.elements[0] as TextField;
 
 describe('REP-11 · evaluationTime no designer', () => {
+  beforeAll(() => {
+    // O Combobox do Mantine rola até a opção selecionada; o jsdom não tem scrollIntoView.
+    if (!('scrollIntoView' in Element.prototype)) Object.defineProperty(Element.prototype, 'scrollIntoView', { value: vi.fn(), configurable: true });
+  });
+
   beforeEach(() => {
     useDocumentoStore.getState().fecharDocumento();
     useCanvasStore.setState({ zoom: 1, mostrarGrid: false, passoGridMm: 5, snapAtivo: false, guiasDeSnap: null });
