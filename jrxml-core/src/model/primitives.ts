@@ -44,6 +44,28 @@ export interface PageFormat {
  */
 export const PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA = 'net.sf.jasperreports.page.backcolor';
 
+/**
+ * Nó XML guardado como veio (REP-10): tag, atributos na ordem do original, texto e filhos.
+ * O texto já vem decodificado (CDATA e entidades); o serializer o reescreve em CDATA.
+ */
+export interface NoXml {
+  tag: string;
+  atributos?: Record<string, string>;
+  texto?: string;
+  filhos?: NoXml[];
+}
+
+/**
+ * O que o JRXML trouxe e o modelo não conhece (REP-10): atributos e elementos filhos de um nó.
+ * O parse guarda, o serializer devolve no mesmo nó, e o designer não edita: um JRXML do Studio
+ * abre e salva sem perder `evaluationTime`, `positionType`, `<box>`, hyperlink etc.
+ * Um atributo guardado nunca vence o que o modelo emite com o mesmo nome.
+ */
+export interface Preservado {
+  atributos?: Record<string, string>;
+  filhos?: NoXml[];
+}
+
 /** Alinhamentos de texto (nomes do JRXML 7). */
 export type HorizontalAlign = 'Left' | 'Center' | 'Right' | 'Justified';
 export type VerticalAlign = 'Top' | 'Middle' | 'Bottom';

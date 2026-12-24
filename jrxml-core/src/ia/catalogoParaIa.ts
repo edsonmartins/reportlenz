@@ -70,8 +70,14 @@ export type DescricaoDePropriedade = TipoDePropriedade & {
   obrigatoria?: boolean;
 };
 
-/** Descritor exaustivo de uma interface: toda chave (inclusive opcional) descrita. */
-export type Descritor<T> = { [P in keyof T]-?: DescricaoDePropriedade };
+/**
+ * Chaves fora do alcance da IA: o que o JRXML trouxe e o modelo não conhece (REP-10) não é
+ * editável, nem pelo usuário nem pelo copiloto, e por isso não entra no catálogo.
+ */
+type ForaDoCatalogo = 'preservado' | 'preservadoDoComponente';
+
+/** Descritor exaustivo de uma interface: toda chave (inclusive opcional) descrita, fora as de `ForaDoCatalogo`. */
+export type Descritor<T> = { [P in Exclude<keyof T, ForaDoCatalogo>]-?: DescricaoDePropriedade };
 
 /** Propriedades próprias de um kind (fora `kind` e a base comum). */
 type Proprias<K extends ElementKind> = Omit<Extract<Element, { kind: K }>, 'kind' | keyof ElementBase>;
@@ -485,7 +491,9 @@ export function resumoDoCatalogo(catalogo: CatalogoParaIa = CATALOGO_PARA_IA): s
 }
 
 /** Para testes e ferramentas: as chaves do relatório que o catálogo descreve no topo. */
-export const CHAVES_DO_RELATORIO: readonly (keyof ReportTemplate)[] = enumDe<keyof ReportTemplate>({
+export const CHAVES_DO_RELATORIO: readonly Exclude<keyof ReportTemplate, ForaDoCatalogo>[] = enumDe<
+  Exclude<keyof ReportTemplate, ForaDoCatalogo>
+>({
   name: true,
   pageFormat: true,
   properties: true,

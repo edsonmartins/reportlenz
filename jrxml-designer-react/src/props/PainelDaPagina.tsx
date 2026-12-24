@@ -8,6 +8,7 @@ import { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA, datasourceCampo } from '@archbase/r
 import { useDocumentoStore } from '../store/documentoStore';
 import { atualizarPagina, definirCorDeFundoDaPagina, definirFonteDeLinhas } from '../store/mutacoes';
 import { areaUtil } from '../canvas/geometria';
+import { AvisoDoGuardado } from './AvisoDoGuardado';
 
 export function PainelDaPagina() {
   const template = useDocumentoStore((s) => s.template);
@@ -33,6 +34,8 @@ export function PainelDaPagina() {
 
   return (
     <Stack gap={6} data-testid="painel-da-pagina">
+      {/* REP-10: atributos da raiz e seções que o modelo não conhece (ex.: lastPageFooter, import). */}
+      <AvisoDoGuardado partes={[template.preservado]} />
       <Text size="xs" c="dimmed">
         Medidas em pt (1/72 pol.), qualquer que seja o DPI. Multi-coluna monta grade de etiquetas A4 (laser; térmica está fora de escopo).
       </Text>

@@ -8,6 +8,7 @@ target/
 # Gerados pelo emit:fixtures (fonte da verdade: src/reference/templates.ts)
 tools/jr7-harness/fixtures/
 tools/jr7-harness/fixtures-java/
+tools/jr7-harness/fixtures-studio/
 
 # Segredos do ambiente de homologação (ADR-019)
 deploy/.env

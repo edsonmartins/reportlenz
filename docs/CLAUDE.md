@@ -143,6 +143,15 @@ headless   contrato   React      pro         governança
       interface ("só vazias", "só a expression") se garante na guarda, não só no prompt.
     - Testes: o E2E usa `deploy/ia-simulada` (profile `e2e`), e o CI nunca chama provedor real. A
       avaliação ao vivo (`avaliacoes/`, limiar 80%) é opcional e fica fora do `npm test`.
+  - `preservar-desconhecido` (ADR-031, REP-10): o que o JRXML traz e o modelo não conhece fica em
+    `preservado` (e `preservadoDoComponente`) no nó de origem e volta no salvar.
+    - As listas do que o parse lê, por nó, batem com o que o serializer emite: ao passar a ler um
+      atributo ou filho, tire-o da lista na mesma mudança (o teste de idempotência acusa).
+    - O atributo do modelo vence o guardado de mesmo nome; o designer e o copiloto não editam o guardado
+      (`ForaDoCatalogo` no catálogo da IA); colar tira o `uuid` guardado.
+    - Gates valem sobre o guardado: anti-Pull no parse, G7 no servidor, `validateContract` nas expressões.
+    - Prova: `jrxml-core/test/fixtures/studio-preservado.jrxml` → `fixtures-studio/` (G1) →
+      `PreservadoDoStudioTest` (a Library lê o mesmo design).
   - Publicação (`release.yml`, tag `v*`):
     - **npm:** escopo `@archbase` (`@archbase/reportlenz-*`), no processo do archbase-react.
     - **Maven Central:** `br.com.archbase` (namespace do Archbase; os pacotes Java seguem `dev.reportlenz.*`), no processo do archflow (perfil `maven-central`, POM achatado,

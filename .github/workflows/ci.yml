@@ -109,7 +109,7 @@ jobs:
 
       - name: Validar com a Library 7.1.1 (load + compile)
         working-directory: tools/jr7-harness
-        run: mvn -q -B compile exec:java -Dexec.args="fixtures"
+        run: mvn -q -B compile exec:java -Dexec.args="fixtures fixtures-studio"
 
       # RFC-002 §7: record(s) Java gerados do contrato devem compilar de verdade.
       - name: Compilar records Java gerados (codegen 3.3)

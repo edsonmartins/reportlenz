@@ -7,7 +7,7 @@
  * JasperReports (`$F{...}`/`$P{...}`/`$V{...}`) e são validadas contra o
  * contrato de dados pelo `validateContract` (tarefa 6.2) — nunca contra banco.
  */
-import type { Bounds, Pen } from './primitives.js';
+import type { Bounds, Pen, Preservado } from './primitives.js';
 import type { ConditionalStyle, StyleProps } from './styles.js';
 
 /** Propriedades comuns a todo elemento posicionado numa banda. */
@@ -20,6 +20,8 @@ export interface ElementBase {
   /** Sobrescritas locais de estilo (vencem o `styleRef`). */
   style?: StyleProps;
   printWhenExpression?: string;
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** Texto fixo (rótulos de formulário, títulos). */
@@ -100,6 +102,8 @@ export interface BarcodeElement extends ElementBase {
    * já vem formatada em 11 blocos ao lado).
    */
   textPosition?: TextPosition;
+  /** O que o `<component>` trouxe e o modelo não conhece (REP-10). */
+  preservadoDoComponente?: Preservado;
 }
 
 /**
@@ -136,6 +140,8 @@ export interface TableElement extends ElementBase {
   /** Nome do campo (coleção) do contrato que alimenta as linhas. */
   datasetField: string;
   columns: ColunaDeTabela[];
+  /** O que o `<component>` trouxe e o modelo não conhece (REP-10). */
+  preservadoDoComponente?: Preservado;
 }
 
 /** Coluna simples ou grupo (merge de cabeçalho — `column kind="group"` no JR7). */
@@ -146,6 +152,8 @@ export interface TableColumn {
   header?: TableCell;
   detail: TableCell;
   footer?: TableCell;
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /**
@@ -157,6 +165,8 @@ export interface TableColumnGroup {
   width: number;
   header: TableCell;
   columns: ColunaDeTabela[];
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** Distingue grupo de coluna simples. */
@@ -173,6 +183,8 @@ export interface TableCell {
   height: number;
   styleRef?: string;
   elements: Element[];
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** União discriminada de todos os elementos do subconjunto (RFC-001 §3). */

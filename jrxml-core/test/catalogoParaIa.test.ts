@@ -75,7 +75,7 @@ function conferirElemento(el: Record<string, unknown>, caminho: string, erros: s
 function conferirTemplate(nome: string, t: ReportTemplate): string[] {
   const erros: string[] = [];
   for (const chave of Object.keys(t)) {
-    if (!CHAVES_DO_RELATORIO.includes(chave as keyof ReportTemplate)) erros.push(`${nome}.${chave}: chave de topo fora do catálogo`);
+    if (!(CHAVES_DO_RELATORIO as readonly string[]).includes(chave)) erros.push(`${nome}.${chave}: chave de topo fora do catálogo`);
   }
   conferirObjeto(CATALOGO_PARA_IA.objetos.pageFormat, t.pageFormat, `${nome}.pageFormat`, erros);
   t.styles.forEach((s, i) =>

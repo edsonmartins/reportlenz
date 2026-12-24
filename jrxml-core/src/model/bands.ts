@@ -2,6 +2,7 @@
  * Bandas e grupos (RFC-001 §3).
  */
 import type { Element } from './elements.js';
+import type { Preservado } from './primitives.js';
 
 /** Banda: faixa horizontal do relatório contendo elementos posicionados. */
 export interface Band {
@@ -9,6 +10,8 @@ export interface Band {
   splitType: 'Stretch' | 'Prevent' | 'Immediate';
   elements: Element[];
   printWhenExpression?: string;
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** Grupo com quebra por expressão (ex.: agrupar itens da fatura por seção). */
@@ -20,6 +23,8 @@ export interface Group {
   footer?: Band;
   /** Reinicia a numeração de página a cada quebra do grupo. */
   startNewPage?: boolean;
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** Conjunto de bandas do relatório, na taxonomia do JRXML. */

@@ -1,7 +1,7 @@
 /**
  * Estilos nomeados e condicionais (RFC-001 §3).
  */
-import type { Box, HorizontalAlign, LineStyle, VerticalAlign } from './primitives.js';
+import type { Box, HorizontalAlign, LineStyle, Preservado, VerticalAlign } from './primitives.js';
 
 /**
  * Propriedades visuais aplicáveis a estilos e a elementos de texto.
@@ -33,6 +33,8 @@ export interface StyleProps {
 export interface ConditionalStyle {
   conditionExpression: string;
   style: StyleProps;
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** Estilo nomeado do relatório, com herança opcional via `parentStyleRef`. */
@@ -43,4 +45,6 @@ export interface Style extends StyleProps {
   /** Estilo default do relatório (no máximo um). */
   isDefault?: boolean;
   conditionalStyles?: ConditionalStyle[];
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }

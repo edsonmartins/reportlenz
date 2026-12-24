@@ -21,6 +21,7 @@ import type { ParseError, ValidationResult } from '../errors.js';
 import type { Band } from '../model/bands.js';
 import type { FieldDecl } from '../model/contract.js';
 import type { ColunaDeTabela, Element, TableCell } from '../model/elements.js';
+import type { NoXml, Preservado } from '../model/primitives.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { colecaoDoDatasource, datasourceCampo } from '../model/datasource.js';
 import type { ReportTemplate } from '../model/report.js';
@@ -91,6 +92,20 @@ function checkExpr(ctx: Ctx, expression: string | undefined, scope: Scope, path:
   }
 }
 
+/**
+ * Expressões dentro do que o modelo não conhece (REP-10): `<expression>` e `<...Expression>` guardados
+ * (hyperlink, `patternExpression`, as de um `<lastPageFooter>`...) também só podem citar o contrato.
+ * Não desce em `<component>` guardado, que avalia em outro escopo; o G7 do servidor vê tudo.
+ */
+function checkGuardados(ctx: Ctx, p: Preservado | undefined, scope: Scope, path: string): void {
+  const visitar = (no: NoXml): void => {
+    if (no.tag === 'component') return;
+    if (no.tag === 'expression' || no.tag.endsWith('Expression')) checkExpr(ctx, no.texto, scope, `${path}/preservado/${no.tag}`);
+    no.filhos?.forEach(visitar);
+  };
+  p?.filhos?.forEach(visitar);
+}
+
 function checkStyleRef(ctx: Ctx, styleRef: string | undefined, path: string): void {
   if (styleRef !== undefined && !ctx.styleNames.has(styleRef)) {
     report(ctx, 'INVALID_ATTRIBUTE', `referência a estilo inexistente: "${styleRef}"`, path);
@@ -100,11 +115,14 @@ function checkStyleRef(ctx: Ctx, styleRef: string | undefined, path: string): vo
 function checkTableCell(ctx: Ctx, cell: TableCell, itemScope: Scope, path: string): void {
   checkStyleRef(ctx, cell.styleRef, path);
   cell.elements.forEach((el, i) => checkElement(ctx, el, itemScope, `${path}/elements[${i}]`));
+  checkGuardados(ctx, cell.preservado, itemScope, path);
 }
 
 function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
   checkStyleRef(ctx, el.styleRef, path);
   checkExpr(ctx, el.printWhenExpression, scope, path);
+  checkGuardados(ctx, el.preservado, scope, path);
+  if (el.kind === 'barcode') checkGuardados(ctx, el.preservadoDoComponente, scope, path);
 
   switch (el.kind) {
     case 'staticText':
@@ -180,6 +198,7 @@ function checkBand(ctx: Ctx, band: Band | undefined, path: string): void {
   if (!band) return;
   checkExpr(ctx, band.printWhenExpression, ctx.master, path);
   band.elements.forEach((el, i) => checkElement(ctx, el, ctx.master, `${path}/elements[${i}]`));
+  checkGuardados(ctx, band.preservado, ctx.master, path);
 }
 
 /**
@@ -270,6 +289,8 @@ export function validateContract(t: ReportTemplate): ValidationResult {
   checkBand(ctx, b.pageFooter, 'bands/pageFooter');
   checkBand(ctx, b.summary, 'bands/summary');
   checkBand(ctx, b.noData, 'bands/noData');
+  // REP-10: seções que o modelo não conhece (ex.: `<lastPageFooter>`) avaliam no escopo mestre.
+  checkGuardados(ctx, t.preservado, ctx.master, 'jasperReport');
   b.groups.forEach((g, i) => {
     const path = `bands/groups[${i}]`;
     checkExpr(ctx, g.expression, ctx.master, path);
