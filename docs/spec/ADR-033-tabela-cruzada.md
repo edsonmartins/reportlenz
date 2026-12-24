@@ -1,6 +1,6 @@
 # ADR-033 — Tabela cruzada (crosstab)
 
-- **Status:** Proposed (rascunho para revisão do usuário, 2026-12-24)
+- **Status:** Accepted (aprovado pelo usuário em 2026-12-24)
 - **Data:** 2026-12-24
 - **Relacionado:**
   - RFC-001 (modelo como subconjunto), RFC-004 §8 (editor de tabela)
