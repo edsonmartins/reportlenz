@@ -29,6 +29,7 @@ import {
 import type {
   Band,
   Bounds,
+  CrosstabElement,
   DataContract,
   Element,
   FieldDecl,
@@ -57,6 +58,7 @@ import {
   removerElementos,
   removerEstilo,
   removerGrupo,
+  sincronizarCelulas,
 } from '../store/mutacoes';
 
 /** O que `opcoes_json` do definir_grupo aceita (REP-14): o descritor do grupo sem nome, expressão e bandas. */
@@ -353,8 +355,13 @@ const EXECUTORES: Record<NomeDaFerramenta, (t: ReportTemplate, a: Args) => Saida
     if ((elemento.kind === 'frame' || elemento.kind === 'list') && elemento.elements === undefined) elemento.elements = [];
     if (elemento.kind === 'subreport' && elemento.parameters === undefined) elemento.parameters = [];
     if (elemento.kind === 'chart' && elemento.series === undefined) elemento.series = [];
+    if (elemento.kind === 'crosstab') for (const k of ['rowGroups', 'columnGroups', 'measures', 'cells']) if (elemento[k] === undefined) elemento[k] = [];
     recusarSe(conferirElemento(elemento));
-    const r = colarElementos(t, banda, [elemento as unknown as Element], 0);
+    // REP-20: crosstab sem células ganha as de dados e de total, coerentes com os grupos.
+    const novo = elemento.kind === 'crosstab' && Array.isArray(elemento.cells) && elemento.cells.length === 0
+      ? sincronizarCelulas(elemento as unknown as CrosstabElement)
+      : (elemento as unknown as Element);
+    const r = colarElementos(t, banda, [novo], 0);
     const caminho = r.selecao[0];
     return {
       template: r.template,

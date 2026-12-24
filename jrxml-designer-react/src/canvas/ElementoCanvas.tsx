@@ -16,6 +16,7 @@ import { useInstancia } from '../instancia';
 import { atualizarBoundsDoElemento } from '../store/mutacoes';
 import { chaveDoCaminho } from '../store/documentoStore';
 import { chaveDaBanda } from './bandas';
+import { GradeDaCrosstab } from './GradeDaCrosstab';
 import { mmParaPt, ptParaPx, pxParaPt } from './geometria';
 import { alvosDeSnap, aplicarSnap } from './snap';
 
@@ -98,6 +99,8 @@ function conteudo(el: Element, zoom: number): ReactNode {
           zoom={zoom}
         />
       );
+    case 'crosstab':
+      return <GradeDaCrosstab x={el} zoom={zoom} />;
     case 'subreport':
       return <Placeholder rotulo={`subreport: ${el.templateExpression}`} zoom={zoom} />;
     case 'frame':

@@ -12,8 +12,13 @@ import type {
   Element,
   EvaluationTime,
   FieldDecl,
+  CalculoDaMedida,
+  CelulaDaCrosstab,
   ChartElement,
   ChartType,
+  ConteudoDaCrosstab,
+  CrosstabElement,
+  GrupoDaCrosstab,
   Group,
   Link,
   Markup,
@@ -30,7 +35,13 @@ import type {
   TableColumn,
   TableElement,
 } from '@archbase/reportlenz-jrxml-core';
-import { GRAFICOS_COM_ROTULOS, PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA, eGrupoDeColunas } from '@archbase/reportlenz-jrxml-core';
+import {
+  GRAFICOS_COM_ROTULOS,
+  MAXIMO_DE_GRUPOS_DA_CROSSTAB,
+  PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA,
+  eGrupoDeColunas,
+  javaClassFromScalarType,
+} from '@archbase/reportlenz-jrxml-core';
 import type { BlocoReutilizavel } from '../blocos/biblioteca';
 import { mesclarMiniContrato, reescreverElemento } from '../blocos/mesclarContrato';
 import { alturaMinimaDaBanda, chaveDaBanda } from '../canvas/bandas';
@@ -1043,4 +1054,257 @@ export function definirCorDaSerie(caminho: CaminhoDeElemento, order: number, cor
     const seriesColors = cor ? [...outras, { order, color: cor }].sort((a, b) => a.order - b.order) : outras;
     return comPatch<ChartElement>(g, { seriesColors: seriesColors.length > 0 ? seriesColors : undefined });
   });
+}
+
+// ---------------------------------------------------------------------------
+// Tabela cruzada (REP-20, ADR-033 §4)
+
+export type EixoDaCrosstab = 'linha' | 'coluna';
+
+const LARGURA_DA_CELULA = 60;
+const ALTURA_DA_CELULA = 20;
+const LARGURA_DO_GRUPO_DE_LINHA = 100;
+
+/** Campos usados ao inserir: o primeiro texto na linha, o segundo texto (ou data) na coluna, o primeiro numérico na medida. */
+export function camposDaCrosstab(campos: readonly FieldDecl[]): { linha: FieldDecl; coluna: FieldDecl; valor: FieldDecl } | undefined {
+  const textos = campos.filter((c) => c.type === 'string');
+  const linha = textos[0];
+  const coluna = textos[1] ?? campos.find((c) => c.type === 'date');
+  const valor = campos.find((c) => NUMERICOS.has(c.type));
+  return linha && coluna && valor ? { linha, coluna, valor } : undefined;
+}
+
+/** Classe Java do valor do campo, dentro do subconjunto da crosstab. */
+export function classeDoCampo(campo: FieldDecl): string {
+  return campo.type === 'collection' ? 'java.lang.String' : javaClassFromScalarType(campo.type);
+}
+
+function texto(expressao: string, width: number, height: number): ConteudoDaCrosstab {
+  return { elements: [{ kind: 'textField', bounds: { x: 0, y: 0, width, height }, expression: expressao }] };
+}
+
+function rotulo(text: string, width: number, height: number): ConteudoDaCrosstab {
+  return { elements: [{ kind: 'staticText', bounds: { x: 0, y: 0, width, height }, text, style: { bold: true } }] };
+}
+
+/** Largura de uma célula de dados (a primeira sem total, ou o padrão). */
+function larguraDaCelula(x: CrosstabElement): number {
+  return x.cells.find((c) => !c.rowTotalGroup && !c.columnTotalGroup)?.width ?? LARGURA_DA_CELULA;
+}
+function alturaDaCelula(x: CrosstabElement): number {
+  return x.cells.find((c) => !c.rowTotalGroup && !c.columnTotalGroup)?.height ?? ALTURA_DA_CELULA;
+}
+
+/** A variável que a célula mostra: a medida, ou o total `_ALL` dos grupos do total. */
+export function variavelDaCelula(medida: string, linha?: string, coluna?: string): string {
+  const grupos = [linha, coluna].filter((g): g is string => g !== undefined);
+  return grupos.length ? `$V{${medida}_${grupos.join('_')}_ALL}` : `$V{${medida}}`;
+}
+
+/**
+ * Deixa as células coerentes com os grupos: uma por combinação de (sem total | grupo com total) nas linhas
+ * e nas colunas. As que já existem ficam como estão; faltando, entram com a primeira medida; as de grupo
+ * que saiu, ou que perdeu o total, saem.
+ */
+export function sincronizarCelulas(x: CrosstabElement): CrosstabElement {
+  const linhas = [undefined, ...x.rowGroups.filter((g) => (g.totalPosition ?? 'None') !== 'None').map((g) => g.name)];
+  const colunas = [undefined, ...x.columnGroups.filter((g) => (g.totalPosition ?? 'None') !== 'None').map((g) => g.name)];
+  const w = larguraDaCelula(x);
+  const h = alturaDaCelula(x);
+  const medida = x.measures[0]?.name ?? 'medida';
+  const cells: CelulaDaCrosstab[] = [];
+  for (const r of linhas) {
+    for (const c of colunas) {
+      const existente = x.cells.find((cel) => cel.rowTotalGroup === r && cel.columnTotalGroup === c);
+      cells.push(
+        existente ?? {
+          width: w,
+          height: h,
+          ...(r ? { rowTotalGroup: r } : {}),
+          ...(c ? { columnTotalGroup: c } : {}),
+          contents: texto(variavelDaCelula(medida, r, c), w, h),
+        },
+      );
+    }
+  }
+  return { ...x, cells };
+}
+
+/** Largura e altura que a grade ocupa (cabeçalhos + uma linha e uma coluna de dados + totais). */
+export function tamanhoDaGrade(x: CrosstabElement): { width: number; height: number } {
+  const totais = (gs: readonly GrupoDaCrosstab[]) => gs.filter((g) => (g.totalPosition ?? 'None') !== 'None').length;
+  return {
+    width: x.rowGroups.reduce((s, g) => s + g.size, 0) + larguraDaCelula(x) * (1 + totais(x.columnGroups)),
+    height: x.columnGroups.reduce((s, g) => s + g.size, 0) + alturaDaCelula(x) * (1 + totais(x.rowGroups)),
+  };
+}
+
+/**
+ * A Library usa a largura do elemento como espaço da grade e quebra em outra faixa as colunas que não
+ * cabem ("Not enough space to render the crosstab" quando nem a primeira cabe). Por isso o elemento só
+ * cresce: largura e altura nunca ficam abaixo da grade de amostra.
+ */
+function comEspacoDaGrade(x: CrosstabElement): CrosstabElement {
+  const grade = tamanhoDaGrade(x);
+  return { ...x, bounds: { ...x.bounds, width: Math.max(x.bounds.width, grade.width), height: Math.max(x.bounds.height, grade.height) } };
+}
+
+function novoGrupo(eixo: EixoDaCrosstab, name: string, campo: FieldDecl): GrupoDaCrosstab {
+  const size = eixo === 'linha' ? LARGURA_DO_GRUPO_DE_LINHA : ALTURA_DA_CELULA;
+  return {
+    name,
+    bucketExpression: `$F{${campo.name}}`,
+    bucketClass: classeDoCampo(campo),
+    totalPosition: 'End',
+    size,
+    header: eixo === 'linha' ? texto(`$V{${name}}`, size, ALTURA_DA_CELULA) : texto(`$V{${name}}`, LARGURA_DA_CELULA, size),
+    totalHeader: eixo === 'linha' ? rotulo('Total', size, ALTURA_DA_CELULA) : rotulo('Total', LARGURA_DA_CELULA, size),
+  };
+}
+
+/**
+ * Tabela cruzada pré-preenchida (ADR-033 §4): com `colecao`, dos itens do campo-coleção; sem ela, das linhas
+ * do relatório. Devolve `undefined` quando faltam dois campos texto (ou texto e data) e um numérico.
+ */
+export function crosstabDosCampos(campos: readonly FieldDecl[], colecao?: FieldDecl, largura = 555): CrosstabElement | undefined {
+  const escolha = camposDaCrosstab(colecao ? colecao.itemFields ?? [] : campos.filter((c) => c.type !== 'collection'));
+  if (!escolha) return undefined;
+  const base: CrosstabElement = {
+    kind: 'crosstab',
+    bounds: { x: 0, y: 5, width: 0, height: 0 },
+    ...(colecao ? { datasetField: colecao.name } : {}),
+    headerCell: rotulo(escolha.linha.name, LARGURA_DO_GRUPO_DE_LINHA, ALTURA_DA_CELULA),
+    rowGroups: [novoGrupo('linha', 'linha', escolha.linha)],
+    columnGroups: [novoGrupo('coluna', 'coluna', escolha.coluna)],
+    measures: [{ name: 'medida', calculation: 'Sum', valueExpression: `$F{${escolha.valor.name}}`, valueClass: classeDoCampo(escolha.valor) }],
+    cells: [],
+  };
+  const x = sincronizarCelulas(base);
+  const grade = tamanhoDaGrade(x);
+  return { ...x, bounds: { ...x.bounds, width: Math.max(largura, grade.width), height: grade.height } };
+}
+
+function comCrosstab(caminho: CaminhoDeElemento, atualizar: (x: CrosstabElement, template: ReportTemplate) => CrosstabElement) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) => (el.kind === 'crosstab' ? atualizar(el, template) : el));
+}
+
+/** Campos que bucket e medida enxergam: os do item da coleção, ou os de topo. */
+export function camposDaOrigem(template: ReportTemplate, colecao: string | undefined): FieldDecl[] {
+  return colecao
+    ? template.dataContract.fields.find((f) => f.name === colecao)?.itemFields ?? []
+    : template.dataContract.fields.filter((f) => f.type !== 'collection');
+}
+
+/** Troca a origem e, se os campos novos permitirem, refaz grupos e medida com eles (os nomes ficam). */
+export function definirOrigemDaCrosstab(caminho: CaminhoDeElemento, colecao: string | undefined) {
+  return comCrosstab(caminho, (x, template) => {
+    const escolha = camposDaCrosstab(camposDaOrigem(template, colecao));
+    const comOrigem = comPatch<CrosstabElement>(x, { datasetField: colecao });
+    if (!escolha) return comOrigem;
+    const bucket = (g: GrupoDaCrosstab, campo: FieldDecl) => ({ ...g, bucketExpression: `$F{${campo.name}}`, bucketClass: classeDoCampo(campo) });
+    return {
+      ...comOrigem,
+      rowGroups: comOrigem.rowGroups.map((g, i) => (i === 0 ? bucket(g, escolha.linha) : g)),
+      columnGroups: comOrigem.columnGroups.map((g, i) => (i === 0 ? bucket(g, escolha.coluna) : g)),
+      measures: comOrigem.measures.map((m, i) =>
+        i === 0 ? { ...m, valueExpression: `$F{${escolha.valor.name}}`, valueClass: classeDaMedida(m.calculation, escolha.valor) } : m,
+      ),
+    };
+  });
+}
+
+const gruposDoEixo = (x: CrosstabElement, eixo: EixoDaCrosstab) => (eixo === 'linha' ? x.rowGroups : x.columnGroups);
+const comGruposDoEixo = (x: CrosstabElement, eixo: EixoDaCrosstab, gs: GrupoDaCrosstab[]): CrosstabElement =>
+  eixo === 'linha' ? { ...x, rowGroups: gs } : { ...x, columnGroups: gs };
+
+/** Agrupa pelo campo: bucket `$F{campo}` com a classe do campo. */
+export function definirCampoDoGrupo(caminho: CaminhoDeElemento, eixo: EixoDaCrosstab, indice: number, campo: FieldDecl) {
+  return comCrosstab(caminho, (x) =>
+    comGruposDoEixo(
+      x,
+      eixo,
+      gruposDoEixo(x, eixo).map((g, i) => (i === indice ? { ...g, bucketExpression: `$F{${campo.name}}`, bucketClass: classeDoCampo(campo) } : g)),
+    ),
+  );
+}
+
+/** Liga ou desliga o total do grupo (no fim), com o cabeçalho "Total" e as células do total. */
+export function definirTotalDoGrupo(caminho: CaminhoDeElemento, eixo: EixoDaCrosstab, indice: number, total: boolean) {
+  return comCrosstab(caminho, (x) => {
+    const gs = gruposDoEixo(x, eixo).map((g, i) => {
+      if (i !== indice) return g;
+      if (!total) return comPatch<GrupoDaCrosstab>(g, { totalPosition: undefined, totalHeader: undefined });
+      const cabecalho = eixo === 'linha' ? rotulo('Total', g.size, alturaDaCelula(x)) : rotulo('Total', larguraDaCelula(x), g.size);
+      return { ...g, totalPosition: 'End' as const, totalHeader: g.totalHeader ?? cabecalho };
+    });
+    const y = sincronizarCelulas(comGruposDoEixo(x, eixo, gs));
+    return comEspacoDaGrade(y);
+  });
+}
+
+/** Mais um grupo (até o máximo), com o próximo campo da origem; ou tira o último (fica ao menos um). */
+export function adicionarGrupoDaCrosstab(caminho: CaminhoDeElemento, eixo: EixoDaCrosstab) {
+  return comCrosstab(caminho, (x, template) => {
+    const gs = gruposDoEixo(x, eixo);
+    if (gs.length >= MAXIMO_DE_GRUPOS_DA_CROSSTAB) return x;
+    const campos = camposDaOrigem(template, x.datasetField).filter((c) => c.type !== 'collection');
+    const usados = new Set([...x.rowGroups, ...x.columnGroups].map((g) => g.bucketExpression));
+    // Agrupar por texto ou data antes de número; repetir campo só se não houver outro.
+    const livres = campos.filter((c) => !usados.has(`$F{${c.name}}`));
+    const campo = livres.find((c) => !NUMERICOS.has(c.type)) ?? livres[0] ?? campos[0];
+    if (!campo) return x;
+    const nomes = new Set([...x.rowGroups, ...x.columnGroups, ...x.measures].map((g) => g.name));
+    let n = gs.length + 1;
+    while (nomes.has(`${eixo}${n}`)) n += 1;
+    const y = sincronizarCelulas(comGruposDoEixo(x, eixo, [...gs, novoGrupo(eixo, `${eixo}${n}`, campo)]));
+    return comEspacoDaGrade(y);
+  });
+}
+export function removerGrupoDaCrosstab(caminho: CaminhoDeElemento, eixo: EixoDaCrosstab) {
+  return comCrosstab(caminho, (x) => {
+    const gs = gruposDoEixo(x, eixo);
+    if (gs.length <= 1) return x;
+    const y = sincronizarCelulas(comGruposDoEixo(x, eixo, gs.slice(0, -1)));
+    return comEspacoDaGrade(y);
+  });
+}
+
+/** Count e DistinctCount contam: o resultado é inteiro, qualquer que seja o campo. */
+function classeDaMedida(calculo: CalculoDaMedida | undefined, campo: FieldDecl | undefined): string {
+  if (calculo === 'Count' || calculo === 'DistinctCount') return 'java.lang.Long';
+  return campo ? classeDoCampo(campo) : 'java.math.BigDecimal';
+}
+
+/** Muda o campo e/ou o cálculo da medida, acertando a classe do resultado. */
+export function definirMedidaDaCrosstab(caminho: CaminhoDeElemento, indice: number, patch: { campo?: FieldDecl; calculation?: CalculoDaMedida }) {
+  return comCrosstab(caminho, (x, template) => ({
+    ...x,
+    measures: x.measures.map((m, i) => {
+      if (i !== indice) return m;
+      const calculation = patch.calculation ?? m.calculation;
+      const nomeDoCampo = patch.campo?.name ?? /^\$F\{([^}]+)\}$/.exec(m.valueExpression.trim())?.[1];
+      const campo = patch.campo ?? camposDaOrigem(template, x.datasetField).find((c) => c.name === nomeDoCampo);
+      return {
+        ...m,
+        ...(calculation ? { calculation } : {}),
+        ...(patch.campo ? { valueExpression: `$F{${patch.campo.name}}` } : {}),
+        valueClass: classeDaMedida(calculation, campo),
+      };
+    }),
+  }));
+}
+
+/** Troca a expressão do campo de uma célula (o primeiro textField do conteúdo). */
+export function definirExpressaoDaCelula(caminho: CaminhoDeElemento, indice: number, expressao: string) {
+  return comCrosstab(caminho, (x) => ({
+    ...x,
+    cells: x.cells.map((c, i) => {
+      if (i !== indice) return c;
+      const alvo = c.contents.elements.findIndex((e) => e.kind === 'textField');
+      if (alvo < 0) return c;
+      const elements = c.contents.elements.map((e, j) => (j === alvo && e.kind === 'textField' ? { ...e, expression: expressao } : e));
+      return { ...c, contents: { ...c.contents, elements } };
+    }),
+  }));
 }

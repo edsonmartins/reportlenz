@@ -49,6 +49,7 @@ import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { ExpressionEditor } from '../expression/ExpressionEditor';
 import { AvisoDoGuardado } from './AvisoDoGuardado';
+import { EditorDeCrosstab } from './EditorDeCrosstab';
 import { EditorDeTabela } from './EditorDeTabela';
 import { GerenciadorDeEstilos } from './GerenciadorDeEstilos';
 import { GerenciadorDeGrupos } from './GerenciadorDeGrupos';
@@ -1003,6 +1004,14 @@ export function PainelDePropriedades() {
         id: 'tabela',
         rotulo: 'Tabela',
         no: <EditorDeTabela key="tabela" caminho={caminho} tabela={elemento} />,
+      });
+      break;
+    case 'crosstab':
+      // REP-20 (ADR-033 §4): origem, grupos, medidas e células.
+      linhas.push({
+        id: 'crosstab',
+        rotulo: 'Tabela cruzada',
+        no: <EditorDeCrosstab key="crosstab" caminho={caminho} crosstab={elemento} />,
       });
       break;
     case 'list': {

@@ -102,6 +102,14 @@ function linhaDoElemento(el: Element): string {
     });
     if (el.seriesColors?.length) partes.push(`cores=${el.seriesColors.map((c) => `${c.order}:${c.color}`).join(',')}`);
   }
+  if (el.kind === 'crosstab') {
+    // REP-20: grupos, medidas e células são listas de objetos; o resumo diz o que a grade cruza.
+    const grupo = (g: { name: string; bucketExpression: string; totalPosition?: string }) =>
+      `${g.name}=${curto(g.bucketExpression)}${(g.totalPosition ?? 'None') !== 'None' ? '+total' : ''}`;
+    partes.push(`linhas{${el.rowGroups.map(grupo).join(', ')}}`, `colunas{${el.columnGroups.map(grupo).join(', ')}}`);
+    partes.push(`medidas{${el.measures.map((m) => `${m.name}=${m.calculation ?? 'Nothing'}(${curto(m.valueExpression)})`).join(', ')}}`);
+    partes.push(`celulas=${el.cells.length}`);
+  }
   return partes.join(' ');
 }
 
