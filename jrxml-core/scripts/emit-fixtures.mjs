@@ -53,11 +53,17 @@ for (const [name, template] of Object.entries(REFERENCE_TEMPLATES)) {
 // que a Library aceita os dois; o PreservadoDoStudioTest do render-service, que ela lê a mesma coisa.
 const outDirStudio = resolve(here, '../../tools/jr7-harness/fixtures-studio');
 mkdirSync(outDirStudio, { recursive: true });
-const studio = readFileSync(resolve(here, '../test/fixtures/studio-preservado.jrxml'), 'utf8');
-const lido = parseJrxml(studio);
-if (!lido.ok) throw new Error(`fixture do Studio não passou no parse: ${JSON.stringify(lido.errors)}`);
-for (const [nome, xml] of [['studio_original', studio], ['studio_preservado', serializeJrxml(lido.value)]]) {
-  const file = join(outDirStudio, `${nome}.jrxml`);
-  writeFileSync(file, xml, 'utf8');
-  console.log(`emitido: ${file}`);
+// REP-19: o mesmo para os gráficos (ADR-032).
+for (const [fixture, original, preservado] of [
+  ['studio-preservado', 'studio_original', 'studio_preservado'],
+  ['studio-graficos', 'studio_graficos_original', 'studio_graficos_preservado'],
+]) {
+  const studio = readFileSync(resolve(here, `../test/fixtures/${fixture}.jrxml`), 'utf8');
+  const lido = parseJrxml(studio);
+  if (!lido.ok) throw new Error(`fixture ${fixture} não passou no parse: ${JSON.stringify(lido.errors)}`);
+  for (const [nome, xml] of [[original, studio], [preservado, serializeJrxml(lido.value)]]) {
+    const file = join(outDirStudio, `${nome}.jrxml`);
+    writeFileSync(file, xml, 'utf8');
+    console.log(`emitido: ${file}`);
+  }
 }

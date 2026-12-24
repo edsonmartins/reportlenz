@@ -93,6 +93,15 @@ function linhaDoElemento(el: Element): string {
   if (el.kind === 'table') partes.push(`colunas=${el.columns.length}`);
   if (el.kind === 'frame') partes.push(`filhos=${el.elements.length}`);
   if (el.kind === 'list') partes.push(`filhos=${el.elements.length}`);
+  if (el.kind === 'chart') {
+    // REP-19: as séries e as cores são objetos; sem elas o modelo não sabe o que o gráfico mostra.
+    el.series.forEach((s, i) => {
+      const visivel: Record<string, unknown> = { ...s };
+      delete visivel.preservado;
+      partes.push(...objetoCurto(`serie${i}`, visivel));
+    });
+    if (el.seriesColors?.length) partes.push(`cores=${el.seriesColors.map((c) => `${c.order}:${c.color}`).join(',')}`);
+  }
   return partes.join(' ');
 }
 

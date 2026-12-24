@@ -11,7 +11,7 @@
  */
 import type { Band, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl } from '../model/contract.js';
-import type { BarcodeElement, ColunaDeTabela, Element, FrameElement, ImageElement, Link, ListElement, Paragraph, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
+import type { BarcodeElement, ChartElement, ColunaDeTabela, Element, FrameElement, ImageElement, Link, ListElement, Paragraph, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { PROPRIEDADE_DATASOURCE } from '../model/datasource.js';
 import type { NoXml, Pen, Preservado } from '../model/primitives.js';
@@ -480,6 +480,66 @@ function writeList(w: Writer, el: ListElement): void {
   });
 }
 
+/** Gráfico 2D (ADR-032), na forma que o `JRXmlWriter` da 7.1.1 emite. */
+function writeGrafico(w: Writer, el: ChartElement): void {
+  const open = `<element${elementOpenAttrs(el, 'chart', [
+    ['evaluationTime', el.evaluationTime],
+    ['evaluationGroup', el.evaluationGroup],
+    ['showLegend', el.showLegend],
+    ['chartType', el.chartType],
+  ])}>`;
+  w.block(open, '</element>', () => {
+    if (el.titleExpression !== undefined) w.line(`<titleExpression>${cdata(el.titleExpression)}</titleExpression>`);
+    if (el.subtitleExpression !== undefined) w.line(`<subtitleExpression>${cdata(el.subtitleExpression)}</subtitleExpression>`);
+    const dataset = comGuardados(
+      [
+        ['kind', el.chartType === 'pie' ? 'pie' : 'category'],
+        ['resetType', el.resetType],
+        ['resetGroup', el.resetGroup],
+      ],
+      el.preservadoDoDataset,
+    );
+    w.block(`<dataset${attrs(dataset)}>`, '</dataset>', () => {
+      if (el.datasetField !== undefined) {
+        w.block(`<datasetRun${attrs([['subDataset', datasetNameFor(el.datasetField)]])}>`, '</datasetRun>', () => {
+          w.line(
+            `<dataSourceExpression>${cdata(
+              `new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($F{${el.datasetField ?? ''}})`,
+            )}</dataSourceExpression>`,
+          );
+        });
+      }
+      for (const serie of el.series) {
+        w.block('<series>', '</series>', () => {
+          // Ordem do JRXmlWriter: série, categoria (ou chave), valor, rótulo.
+          for (const nome of ['seriesExpression', 'categoryExpression', 'keyExpression', 'valueExpression', 'labelExpression'] as const) {
+            const expressao = serie[nome];
+            if (expressao !== undefined) w.line(`<${nome}>${cdata(expressao)}</${nome}>`);
+          }
+          writeGuardados(w, serie.preservado);
+        });
+      }
+      writeGuardados(w, el.preservadoDoDataset);
+    });
+    const plot = comGuardados(
+      [
+        ['orientation', el.orientation],
+        ['showLabels', el.showLabels],
+      ],
+      el.preservadoDoPlot,
+    );
+    if (!el.seriesColors?.length && !temFilhosGuardados(el.preservadoDoPlot)) {
+      w.line(`<plot${attrs(plot)}/>`);
+    } else {
+      w.block(`<plot${attrs(plot)}>`, '</plot>', () => {
+        for (const cor of el.seriesColors ?? []) w.line(`<seriesColor${attrs([['order', cor.order], ['color', cor.color]])}/>`);
+        writeGuardados(w, el.preservadoDoPlot);
+      });
+    }
+    writeFimDoElemento(w, el);
+  });
+}
+
 /** Colunas simples e grupos (merge de cabeçalho), recursivo — dialeto 7. */
 function writeColunas(w: Writer, colunas: ColunaDeTabela[]): void {
   for (const col of colunas) {
@@ -564,6 +624,9 @@ function writeElement(w: Writer, el: Element): void {
       return;
     case 'table':
       writeTable(w, el);
+      return;
+    case 'chart':
+      writeGrafico(w, el);
       return;
     case 'list':
       writeList(w, el);

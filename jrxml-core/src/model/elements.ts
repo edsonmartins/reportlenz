@@ -303,6 +303,59 @@ export interface ListElement extends ElementBase {
   preservadoDoConteudo?: Preservado;
 }
 
+/** Tipos de gráfico do subconjunto (ADR-032); os demais `chartType` são recusados no parse. */
+export type ChartType = 'pie' | 'bar' | 'stackedBar' | 'line' | 'area';
+export const GRAFICOS: readonly ChartType[] = ['pie', 'bar', 'stackedBar', 'line', 'area'];
+/** Tipos com `showLabels` no plot (pizza e barras). */
+export const GRAFICOS_COM_ROTULOS: readonly ChartType[] = ['pie', 'bar', 'stackedBar'];
+
+/**
+ * Série de um gráfico. Na pizza valem `keyExpression`, `valueExpression` e `labelExpression`; nos de
+ * categoria, `seriesExpression`, `categoryExpression`, `valueExpression` e `labelExpression`.
+ */
+export interface SerieDeGrafico {
+  seriesExpression?: string;
+  categoryExpression?: string;
+  keyExpression?: string;
+  valueExpression: string;
+  labelExpression?: string;
+  preservado?: Preservado;
+}
+
+/** Cor de uma série (`<seriesColor order color>`), na ordem das séries. */
+export interface CorDeSerie {
+  order: number;
+  color: string;
+}
+
+/**
+ * Gráfico 2D (`kind="chart"`, ADR-032, REP-19). Com `datasetField`, os dados vêm de um campo-coleção
+ * do contrato (datasetRun, como a lista); sem ele, acumulam as linhas do relatório, zeradas a cada
+ * `resetType` (padrão `Report`).
+ */
+export interface ChartElement extends ElementBase, Avaliacao {
+  kind: 'chart';
+  chartType: ChartType;
+  datasetField?: string;
+  /** Só sem `datasetField`. */
+  resetType?: 'Report' | 'Group';
+  resetGroup?: string;
+  series: SerieDeGrafico[];
+  titleExpression?: string;
+  subtitleExpression?: string;
+  /** Ausente = o padrão do engine (legenda visível). */
+  showLegend?: boolean;
+  /** Só nos de categoria. */
+  orientation?: 'Vertical' | 'Horizontal';
+  seriesColors?: CorDeSerie[];
+  /** Só em `GRAFICOS_COM_ROTULOS`. */
+  showLabels?: boolean;
+  /** O que o `<dataset>` trouxe e o modelo não conhece (REP-10). */
+  preservadoDoDataset?: Preservado;
+  /** O que o `<plot>` trouxe e o modelo não conhece (REP-10), como `<itemLabel>`. */
+  preservadoDoPlot?: Preservado;
+}
+
 /** Coluna simples ou grupo (merge de cabeçalho — `column kind="group"` no JR7). */
 export type ColunaDeTabela = TableColumn | TableColumnGroup;
 
@@ -359,7 +412,8 @@ export type Element =
   | SubreportElement
   | FrameElement
   | TableElement
-  | ListElement;
+  | ListElement
+  | ChartElement;
 
 /** Discriminante de `Element` (`element.kind`). */
 export type ElementKind = Element['kind'];

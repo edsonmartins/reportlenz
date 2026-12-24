@@ -109,12 +109,12 @@ describe('catálogo do modelo para a IA', () => {
     const adulterado = structuredClone(base) as unknown as Record<string, unknown> & ReportTemplate;
     const detalhe = adulterado.bands.detail[0]!;
     detalhe.elements.push(
-      { kind: 'chart', bounds: { x: 0, y: 0, width: 1, height: 1 } } as never,
+      { kind: 'mapa', bounds: { x: 0, y: 0, width: 1, height: 1 } } as never,
       { kind: 'textField', bounds: { x: 0, y: 0, width: 1, height: 1 }, expression: '$F{x}', hyperlinkType: 'Reference' } as never,
       { kind: 'textField', bounds: { x: 0, y: 0, width: 1, height: 1 }, expression: '$F{x}', textAdjust: 'Encolher' } as never,
     );
     const erros = conferirTemplate('fatura', adulterado);
-    expect(erros.some((e) => e.includes('kind "chart"'))).toBe(true);
+    expect(erros.some((e) => e.includes('kind "mapa"'))).toBe(true);
     expect(erros.some((e) => e.includes('hyperlinkType'))).toBe(true);
     expect(erros.some((e) => e.includes('"Encolher"'))).toBe(true);
   });
@@ -123,7 +123,7 @@ describe('catálogo do modelo para a IA', () => {
     expect(propriedadeDoElemento('textField', 'expression')?.tipo).toBe('expressao');
     expect(propriedadeDoElemento('textField', 'bounds')?.tipo).toBe('objeto');
     expect(propriedadeDoElemento('textField', 'hyperlinkType')).toBeUndefined();
-    expect(propriedadeDoElemento('chart', 'bounds')).toBeUndefined();
+    expect(propriedadeDoElemento('mapa', 'bounds')).toBeUndefined();
     expect(eKindDoCatalogo('table')).toBe(true);
     expect(eKindDoCatalogo('toString')).toBe(false);
   });
@@ -135,8 +135,8 @@ describe('catálogo do modelo para a IA', () => {
     expect(resumoDoCatalogo()).toBe(resumo);
     expect(resumo).toContain(`v${VERSAO_DO_CATALOGO}`);
     for (const kind of Object.keys(CATALOGO_PARA_IA.elementos)) expect(resumo).toContain(`- ${kind}:`);
-    // Vai no prompt a cada iteração (ADR-029, custo): teto de ~4k tokens.
-    expect(resumo.length).toBeLessThan(16_000);
+    // Vai no prompt a cada iteração (ADR-029, custo): teto de ~4,5k tokens (subiu de 16k para 18k caracteres com os gráficos, REP-19).
+    expect(resumo.length).toBeLessThan(18_000);
   });
 
   it('não descreve fonte de dados embutida (ADR-003)', () => {

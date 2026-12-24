@@ -188,6 +188,23 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-19 (ADR-032): gráfico das linhas do relatório.
+    nome: 'pizza do total por categoria no summary',
+    modelo: REFERENCIA_FATURA,
+    pedido: 'No summary, acrescente um gráfico de pizza com o total ($F{total}) por categoria ($F{categoria}) de todas as linhas do relatório.',
+    aceite: ({ template }) => {
+      const g = elementos(template, { tipo: 'secao', secao: 'summary' }).find((x) => x.kind === 'chart');
+      if (g?.kind !== 'chart') return 'summary sem chart';
+      const serie = g.series[0];
+      const ok =
+        g.chartType === 'pie' &&
+        g.datasetField === undefined &&
+        (serie?.keyExpression ?? '').includes('$F{categoria}') &&
+        (serie?.valueExpression ?? '').includes('$F{total}');
+      return se(ok, `chart ${json({ tipo: g.chartType, origem: g.datasetField, series: g.series })}`);
+    },
+  },
+  {
     // REP-21: hyperlink e marcador do PDF.
     nome: 'logo com link e título no sumário do PDF',
     modelo: REFERENCIA_FATURA,

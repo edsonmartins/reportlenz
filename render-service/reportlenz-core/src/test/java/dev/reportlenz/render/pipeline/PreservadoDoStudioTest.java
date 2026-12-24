@@ -57,6 +57,20 @@ class PreservadoDoStudioTest {
 
     @Test
     @EnabledIf("fixturesDisponiveis")
+    void osGraficosDoStudioVoltamComOMesmoDesign() throws Exception {
+        // REP-19 (ADR-032): o que o modelo lê do gráfico e o que fica guardado chegam iguais à Library.
+        String original = comoALibraryLe(ler("studio_graficos_original"));
+        String preservado = comoALibraryLe(ler("studio_graficos_preservado"));
+
+        assertThat(preservado).isEqualTo(original);
+        assertThat(original)
+                .contains("chartType=\"pie\"", "chartType=\"bar\"", "chartType=\"line\"", "titleColor=\"#333333\"",
+                        "legendPosition=\"Right\"", "categoryAxisLabelExpression", "resetGroup=\"cat\"",
+                        "orientation=\"Horizontal\"", "seriesColor order=\"1\"");
+    }
+
+    @Test
+    @EnabledIf("fixturesDisponiveis")
     void oQueFicouGuardadoContinuaPassandoPelosGates() throws Exception {
         // O <import> do Studio volta guardado, e o G7 (ADR-016) o recusa como recusaria no original.
         assertThatThrownBy(() -> new CompiladorJrxml().compilar(ler("studio_preservado")))

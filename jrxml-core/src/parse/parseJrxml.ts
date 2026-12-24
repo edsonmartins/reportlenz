@@ -17,6 +17,9 @@ import type { DataContract, FieldDecl, ParamDecl, VariableCalculation, VariableD
 import type {
   Avaliacao,
   BarcodeType,
+  ChartElement,
+  CorDeSerie,
+  SerieDeGrafico,
   ColunaDeTabela,
   Element,
   Link,
@@ -30,7 +33,7 @@ import type {
   TextoRico,
   TextPosition,
 } from '../model/elements.js';
-import { BARCODES, BARCODES_LINEARES } from '../model/elements.js';
+import { BARCODES, BARCODES_LINEARES, GRAFICOS } from '../model/elements.js';
 import type { Bounds, NoXml, PageFormat, Pen, Preservado, WhenNoDataType } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
 import type { ConditionalStyle, Style, StyleProps } from '../model/styles.js';
@@ -53,6 +56,8 @@ const ARRAY_TAGS = new Set([
   'element',
   'dataset',
   'column',
+  'series',
+  'seriesColor',
 ]);
 
 const xmlParser = new XMLParser({
@@ -604,6 +609,7 @@ const CONHECIDOS_POR_KIND: Record<string, { atributos: readonly string[]; filhos
   frame: { atributos: [], filhos: ['element'] },
   component: { atributos: [], filhos: ['component'] },
   subreport: { atributos: [], filhos: ['expression', 'dataSourceExpression', 'parameter', 'returnValue'] },
+  chart: { atributos: ['chartType', 'showLegend', ...ATRIBUTOS_DE_AVALIACAO], filhos: ['titleExpression', 'subtitleExpression', 'dataset', 'plot'] },
 };
 
 function parseElement(ctx: Ctx, node: XmlNode, path: string): Element | undefined {
@@ -694,6 +700,8 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
       return parseComponent(ctx, node, path);
     case 'subreport':
       return parseSubreport(ctx, node, path);
+    case 'chart':
+      return parseGrafico(ctx, node, path);
     case undefined:
       err(ctx, 'INVALID_ATTRIBUTE', 'elemento sem atributo "kind"', path);
       return undefined;
@@ -778,7 +786,7 @@ function parseTable(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): 
  * campo-coleção do contrato (`$F{...}`), e os campos do `<dataset>` referenciado viram `itemFields`
  * desse campo. Devolve o nome do campo, ou `undefined` (com erro) quando não há como ligar.
  */
-function lerCampoDaColecao(ctx: Ctx, component: XmlNode, componentPath: string, rotulo: 'tabela' | 'lista'): string | undefined {
+function lerCampoDaColecao(ctx: Ctx, component: XmlNode, componentPath: string, rotulo: 'tabela' | 'lista' | 'gráfico'): string | undefined {
   const datasetRun = child(component, 'datasetRun');
   if (!datasetRun) {
     err(ctx, 'INVALID_ATTRIBUTE', `${rotulo} sem <datasetRun>`, componentPath);
@@ -844,6 +852,83 @@ function parseList(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): E
     ...opt('preservadoDoComponente', preservar(component, ['kind', 'printOrder'], ['datasetRun', 'contents', 'ignoreWidth'])),
     ...opt('preservadoDoConteudo', preservar(contents, ['width', 'height'], ['element'])),
   };
+}
+
+/** Expressões que uma série de gráfico lê; as demais ficam guardadas. */
+const EXPRESSOES_DA_SERIE = ['seriesExpression', 'categoryExpression', 'keyExpression', 'valueExpression', 'labelExpression'] as const;
+
+/**
+ * Gráfico 2D (ADR-032, REP-19). O dataset é `pie` na pizza e `category` nos demais. Com `<datasetRun>`,
+ * ele deve vir de um campo-coleção (Push, como a lista); sem ele, acumula as linhas do relatório.
+ */
+function parseGrafico(ctx: Ctx, node: XmlNode, path: string): Element | undefined {
+  const tipo = attr(node, 'chartType');
+  const chartType = GRAFICOS.find((g) => g === tipo);
+  if (!chartType) {
+    err(ctx, 'UNSUPPORTED_ELEMENT', `gráfico fora do subconjunto suportado: chartType "${tipo ?? '(ausente)'}" (use ${GRAFICOS.join(', ')})`, path);
+    return undefined;
+  }
+  const dataset = children(node, 'dataset')[0];
+  const datasetPath = `${path}/dataset`;
+  if (!dataset) {
+    err(ctx, 'INVALID_ATTRIBUTE', 'gráfico sem <dataset>', path);
+    return undefined;
+  }
+  const kindEsperado = chartType === 'pie' ? 'pie' : 'category';
+  if (attr(dataset, 'kind') !== kindEsperado) {
+    err(ctx, 'INVALID_ATTRIBUTE', `gráfico ${chartType} exige <dataset kind="${kindEsperado}">`, datasetPath);
+    return undefined;
+  }
+  let datasetField: string | undefined;
+  if (child(dataset, 'datasetRun')) {
+    datasetField = lerCampoDaColecao(ctx, dataset, datasetPath, 'gráfico');
+    if (datasetField === undefined) return undefined;
+  }
+
+  const series: SerieDeGrafico[] = [];
+  for (const [i, s] of children(dataset, 'series').entries()) {
+    const seriePath = `${datasetPath}/series[${i}]`;
+    const serie: SerieDeGrafico = { valueExpression: '' };
+    for (const nome of EXPRESSOES_DA_SERIE) {
+      const expressao = text(child(s, nome));
+      if (expressao !== undefined) serie[nome] = expressao;
+    }
+    if (serie.valueExpression === '') err(ctx, 'INVALID_ATTRIBUTE', 'série de gráfico sem <valueExpression>', seriePath);
+    const preservado = preservar(s, [], EXPRESSOES_DA_SERIE);
+    series.push(preservado ? { ...serie, preservado } : serie);
+  }
+
+  const plot = child(node, 'plot');
+  const seriesColors: CorDeSerie[] = [];
+  for (const [i, c] of (plot ? children(plot, 'seriesColor') : []).entries()) {
+    const order = numAttr(ctx, c, 'order', `${path}/plot/seriesColor[${i}]`);
+    const color = attr(c, 'color');
+    if (order === undefined || color === undefined) {
+      err(ctx, 'INVALID_ATTRIBUTE', 'seriesColor exige order e color', `${path}/plot/seriesColor[${i}]`);
+      continue;
+    }
+    seriesColors.push({ order, color });
+  }
+
+  const grafico: ChartElement = {
+    kind: 'chart',
+    ...parseElementBase(ctx, node, path),
+    chartType,
+    ...opt('datasetField', datasetField),
+    ...opt('resetType', oneOf(ctx, attr(dataset, 'resetType'), ['Report', 'Group'] as const, 'resetType', datasetPath)),
+    ...opt('resetGroup', attr(dataset, 'resetGroup')),
+    series,
+    ...opt('titleExpression', text(child(node, 'titleExpression'))),
+    ...opt('subtitleExpression', text(child(node, 'subtitleExpression'))),
+    ...opt('showLegend', boolAttr(node, 'showLegend')),
+    ...parseAvaliacao(ctx, node, path),
+    ...opt('orientation', plot ? oneOf(ctx, attr(plot, 'orientation'), ['Vertical', 'Horizontal'] as const, 'orientation', `${path}/plot`) : undefined),
+    ...opt('seriesColors', seriesColors.length > 0 ? seriesColors.sort((a, b) => a.order - b.order) : undefined),
+    ...opt('showLabels', plot ? boolAttr(plot, 'showLabels') : undefined),
+    ...opt('preservadoDoDataset', preservar(dataset, ['kind', 'resetType', 'resetGroup'], ['datasetRun', 'series'])),
+    ...opt('preservadoDoPlot', plot ? preservar(plot, ['orientation', 'showLabels'], ['seriesColor']) : undefined),
+  };
+  return grafico;
 }
 
 /** Colunas de tabela: `single` ou `group` (merge de cabeçalho), recursivo. */

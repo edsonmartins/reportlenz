@@ -352,6 +352,7 @@ const EXECUTORES: Record<NomeDaFerramenta, (t: ReportTemplate, a: Args) => Saida
     const elemento = lerJson(a.elemento_json, 'elemento_json');
     if ((elemento.kind === 'frame' || elemento.kind === 'list') && elemento.elements === undefined) elemento.elements = [];
     if (elemento.kind === 'subreport' && elemento.parameters === undefined) elemento.parameters = [];
+    if (elemento.kind === 'chart' && elemento.series === undefined) elemento.series = [];
     recusarSe(conferirElemento(elemento));
     const r = colarElementos(t, banda, [elemento as unknown as Element], 0);
     const caminho = r.selecao[0];

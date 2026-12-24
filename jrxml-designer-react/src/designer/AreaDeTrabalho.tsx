@@ -6,11 +6,11 @@
  */
 import { ActionIcon, Alert, Badge, Button, Divider, Group, Menu, Stack, Tabs, Text, Tooltip } from '@mantine/core';
 import { buildInputSchema, extractContract, serializeJrxml } from '@archbase/reportlenz-jrxml-core';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { PainelDoCopiloto } from '../copiloto/PainelDoCopiloto';
 import { Canvas } from '../canvas/Canvas';
 import { BIBLIOTECA_DE_BLOCOS } from '../blocos/biblioteca';
-import { PRESETS_DE_ELEMENTO, listaDaColecao, tabelaDaColecao } from '../palette/inserir';
+import { PRESETS_DE_ELEMENTO, graficoDosCampos, listaDaColecao, tabelaDaColecao } from '../palette/inserir';
 import { ReportChecker } from '../checker/ReportChecker';
 import { DataContractPanel } from '../contrato/DataContractPanel';
 import { Galeria } from '../galeria/Galeria';
@@ -20,6 +20,7 @@ import { usePreviewStore, type Aba } from '../preview/previewStore';
 import { PainelDePropriedades } from '../props/PainelDePropriedades';
 import { PublishWizard } from '../publish/PublishWizard';
 import { useCanvasStore } from '../store/canvasStore';
+import type { CaminhoDeBanda } from '../store/documentoStore';
 import { useDocumentoStore } from '../store/documentoStore';
 import { bandaComum } from '../store/mutacoes';
 import { criarTemplateEmBranco } from '../galeria/Galeria';
@@ -95,6 +96,17 @@ function BarraDoCanvas() {
   const refazer = useDocumentoStore((s) => s.refazer);
   const campos = useDocumentoStore((s) => s.template?.dataContract.fields);
   const colecoes = (campos ?? []).filter((f) => f.type === 'collection');
+  // REP-19: o gráfico das linhas do relatório vai no rodapé de grupo selecionado, ou no summary.
+  const bandaSelecionada = useDocumentoStore((s) => s.selecao[0]?.banda);
+  const temSummary = useDocumentoStore((s) => s.template?.bands.summary !== undefined);
+  const bandaDoResumo: CaminhoDeBanda | undefined =
+    bandaSelecionada?.tipo === 'grupo' && bandaSelecionada.parte === 'footer'
+      ? bandaSelecionada
+      : temSummary
+        ? { tipo: 'secao', secao: 'summary' }
+        : undefined;
+  const pizzaDasLinhas = graficoDosCampos('pie', campos ?? []);
+  const barrasDasLinhas = graficoDosCampos('bar', campos ?? []);
 
   return (
     <Group gap="xs" px="md" py={6} style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}>
@@ -181,6 +193,28 @@ function BarraDoCanvas() {
               </Menu.Item>
             ))
           )}
+          {/* REP-19 (ADR-032): gráfico das linhas do relatório ou de um campo-coleção. */}
+          <Menu.Label>Gráfico</Menu.Label>
+          {!pizzaDasLinhas || !barrasDasLinhas ? (
+            <Menu.Item disabled>Gráfico das linhas: declare um campo texto e um numérico</Menu.Item>
+          ) : !bandaDoResumo ? (
+            <Menu.Item disabled>Gráfico das linhas: crie o summary ou selecione um rodapé de grupo</Menu.Item>
+          ) : (
+            <>
+              <Menu.Item onClick={() => instancia.documento.getState().inserirElemento(pizzaDasLinhas, bandaDoResumo)}>Pizza das linhas do relatório</Menu.Item>
+              <Menu.Item onClick={() => instancia.documento.getState().inserirElemento(barrasDasLinhas, bandaDoResumo)}>Barras das linhas do relatório</Menu.Item>
+            </>
+          )}
+          {colecoes.map((c) => {
+            const pizza = graficoDosCampos('pie', campos ?? [], c);
+            const barras = graficoDosCampos('bar', campos ?? [], c);
+            return pizza && barras ? (
+              <Fragment key={c.name}>
+                <Menu.Item onClick={() => instancia.documento.getState().inserirElemento(pizza)}>{`Pizza de $F{${c.name}}`}</Menu.Item>
+                <Menu.Item onClick={() => instancia.documento.getState().inserirElemento(barras)}>{`Barras de $F{${c.name}}`}</Menu.Item>
+              </Fragment>
+            ) : null;
+          })}
           <Menu.Label>Código de barras (perfis pt-BR)</Menu.Label>
           {PRESETS_DE_ELEMENTO.filter((p) => p.grupo === 'barcode').map((p) => (
             <Menu.Item key={p.rotulo} onClick={() => instancia.documento.getState().inserirElemento(p.criar())}>
