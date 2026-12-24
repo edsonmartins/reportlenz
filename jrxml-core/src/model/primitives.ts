@@ -36,7 +36,25 @@ export interface PageFormat {
    * As medidas continuam em pt; o DPI vai para os metadados do documento gerado.
    */
   dpi?: number;
+  /**
+   * O que sai quando não há dados (REP-14). Ausente: `NoDataSection` se houver banda noData, senão o
+   * padrão do engine (`NoPages`).
+   */
+  whenNoDataType?: WhenNoDataType;
+  /** O title sai sozinho na primeira página (REP-14). */
+  titleNewPage?: boolean;
+  /** O summary sai numa página própria (REP-14). */
+  summaryNewPage?: boolean;
+  /** A página do summary leva pageHeader e pageFooter (REP-14). */
+  summaryWithPageHeaderAndFooter?: boolean;
+  /** O columnFooter sobe para logo abaixo do último detail, em vez de ficar no pé da página (REP-14). */
+  floatColumnFooter?: boolean;
+  /** Uma página só, sem quebras (útil em HTML e XLSX; REP-14). */
+  ignorePagination?: boolean;
 }
+
+/** Comportamento sem dados (`whenNoDataType` do JRXML 7). */
+export type WhenNoDataType = 'NoPages' | 'BlankPage' | 'AllSectionsNoDetail' | 'NoDataSection';
 
 /**
  * Cor de fundo da página (JR 7.1.1+; ADR-030). É uma PROPRIEDADE do relatório, não um atributo:

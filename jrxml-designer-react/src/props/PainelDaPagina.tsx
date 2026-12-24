@@ -3,12 +3,30 @@
  * para etiquetas A4 em laser (ADR-011 — térmica fora de escopo). O aviso de
  * estouro compara colunas × largura útil.
  */
-import { Alert, ColorInput, Group, NumberInput, Select, Stack, Text } from '@mantine/core';
+import { Alert, Checkbox, ColorInput, Group, NumberInput, Select, Stack, Text } from '@mantine/core';
+import type { WhenNoDataType } from '@archbase/reportlenz-jrxml-core';
 import { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA, datasourceCampo } from '@archbase/reportlenz-jrxml-core';
 import { useDocumentoStore } from '../store/documentoStore';
 import { atualizarPagina, definirCorDeFundoDaPagina, definirFonteDeLinhas } from '../store/mutacoes';
 import { areaUtil } from '../canvas/geometria';
 import { AvisoDoGuardado } from './AvisoDoGuardado';
+
+/** `whenNoDataType` do JR 7 (REP-14), com o rótulo do painel. */
+const SEM_DADOS: Array<{ value: WhenNoDataType; label: string }> = [
+  { value: 'NoPages', label: 'Não gera páginas (padrão)' },
+  { value: 'BlankPage', label: 'Uma página em branco' },
+  { value: 'AllSectionsNoDetail', label: 'Todas as seções, sem o detail' },
+  { value: 'NoDataSection', label: 'A banda noData' },
+];
+
+/** Opções liga/desliga do relatório (REP-14). */
+const OPCOES_DO_RELATORIO = [
+  ['titleNewPage', 'Title sozinho na primeira página'],
+  ['summaryNewPage', 'Summary em página própria'],
+  ['summaryWithPageHeaderAndFooter', 'Summary com cabeçalho e rodapé de página'],
+  ['floatColumnFooter', 'Rodapé de coluna logo após o último detail'],
+  ['ignorePagination', 'Ignorar paginação (uma página só)'],
+] as const;
 
 export function PainelDaPagina() {
   const template = useDocumentoStore((s) => s.template);
@@ -76,6 +94,37 @@ export function PainelDaPagina() {
           onChange={(v) => mutarTemplate(definirCorDeFundoDaPagina(v.toUpperCase()))}
         />
       </Group>
+
+      {/* REP-14: opções do relatório */}
+      <Text size="xs" fw={600}>
+        Relatório
+      </Text>
+      <Select
+        size="xs"
+        label="Sem dados"
+        aria-label="sem dados"
+        data={SEM_DADOS}
+        value={pf.whenNoDataType ?? (template.bands.noData ? 'NoDataSection' : 'NoPages')}
+        onChange={(v) => mutarTemplate(atualizarPagina({ whenNoDataType: SEM_DADOS.find((s) => s.value === v)?.value }))}
+        allowDeselect={false}
+      />
+      {pf.whenNoDataType === 'NoDataSection' && !template.bands.noData && (
+        <Text size="xs" c="orange" data-testid="aviso-sem-banda-nodata">
+          Sem a banda noData, nada sai quando não houver dados.
+        </Text>
+      )}
+      <Stack gap={4}>
+        {OPCOES_DO_RELATORIO.map(([chave, rotulo]) => (
+          <Checkbox
+            key={chave}
+            size="xs"
+            label={rotulo}
+            aria-label={rotulo}
+            checked={pf[chave] ?? false}
+            onChange={(e) => mutarTemplate(atualizarPagina({ [chave]: e.currentTarget.checked }))}
+          />
+        ))}
+      </Stack>
 
       <Text size="xs" fw={600}>
         Colunas (grade de etiquetas)

@@ -16,7 +16,7 @@ import type { Band, BandSet, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl, ParamDecl, VariableCalculation, VariableDecl, VariableResetType } from '../model/contract.js';
 import type { Avaliacao, BarcodeType, ColunaDeTabela, Element, StaticText, SubreportParameter, TableCell, TextField, TextPosition } from '../model/elements.js';
 import { BARCODES_LINEARES } from '../model/elements.js';
-import type { Bounds, NoXml, PageFormat, Pen, Preservado } from '../model/primitives.js';
+import type { Bounds, NoXml, PageFormat, Pen, Preservado, WhenNoDataType } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
 import type { ConditionalStyle, Style, StyleProps } from '../model/styles.js';
 import { fieldTypeFromJavaClass, scalarTypeFromJavaClass } from './javaTypes.js';
@@ -853,6 +853,19 @@ function parseSingleBandSection(ctx: Ctx, root: XmlNode, tag: string): Band | un
   return parseBand(ctx, section, path);
 }
 
+/** Opções do grupo que o modelo lê (REP-14); o resto é guardado. */
+const ATRIBUTOS_DO_GRUPO = [
+  'name',
+  'startNewPage',
+  'startNewColumn',
+  'resetPageNumber',
+  'reprintHeaderOnEachPage',
+  'keepTogether',
+  'minHeightToStartNewPage',
+  'footerPosition',
+] as const;
+const FOOTER_POSITIONS = ['Normal', 'StackAtBottom', 'ForceAtBottom', 'CollateAtBottom'] as const;
+
 function parseGroups(ctx: Ctx, root: XmlNode): Group[] {
   const out: Group[] = [];
   for (const [i, node] of children(root, 'group').entries()) {
@@ -876,7 +889,13 @@ function parseGroups(ctx: Ctx, root: XmlNode): Group[] {
       ...opt('header', headerBand ? parseBand(ctx, headerBand, `${path}/groupHeader/band[0]`) : undefined),
       ...opt('footer', footerBand ? parseBand(ctx, footerBand, `${path}/groupFooter/band[0]`) : undefined),
       ...opt('startNewPage', boolAttr(node, 'startNewPage')),
-      ...opt('preservado', preservar(node, ['name', 'startNewPage'], ['expression', 'groupHeader', 'groupFooter'])),
+      ...opt('startNewColumn', boolAttr(node, 'startNewColumn')),
+      ...opt('resetPageNumber', boolAttr(node, 'resetPageNumber')),
+      ...opt('reprintHeaderOnEachPage', boolAttr(node, 'reprintHeaderOnEachPage')),
+      ...opt('keepTogether', boolAttr(node, 'keepTogether')),
+      ...opt('minHeightToStartNewPage', numAttr(ctx, node, 'minHeightToStartNewPage', path)),
+      ...opt('footerPosition', oneOf(ctx, attr(node, 'footerPosition'), FOOTER_POSITIONS, 'footerPosition', path)),
+      ...opt('preservado', preservar(node, ATRIBUTOS_DO_GRUPO, ['expression', 'groupHeader', 'groupFooter'])),
     });
   }
   return out;
@@ -920,16 +939,33 @@ function parsePageFormat(ctx: Ctx, root: XmlNode): PageFormat {
     columnSpacing: numAttr(ctx, root, 'columnSpacing', path) ?? 0,
     ...opt('printOrder', oneOf(ctx, attr(root, 'printOrder'), ['Vertical', 'Horizontal'] as const, 'printOrder', path)),
     ...opt('dpi', numAttr(ctx, root, 'dpi', path)),
+    ...opt('whenNoDataType', lerWhenNoDataType(ctx, root, path)),
+    ...opt('titleNewPage', boolAttr(root, 'titleNewPage')),
+    ...opt('summaryNewPage', boolAttr(root, 'summaryNewPage')),
+    ...opt('summaryWithPageHeaderAndFooter', boolAttr(root, 'summaryWithPageHeaderAndFooter')),
+    ...opt('floatColumnFooter', boolAttr(root, 'floatColumnFooter')),
+    ...opt('ignorePagination', boolAttr(root, 'ignorePagination')),
   };
 }
 
-/**
- * Atributos da raiz que o modelo lê. O `whenNoDataType` fica de fora de propósito: o serializer o
- * deriva da banda noData, e sem ela o valor do original (ex.: `AllSectionsNoDetail`) volta guardado.
- */
+const WHEN_NO_DATA_TYPES = ['NoPages', 'BlankPage', 'AllSectionsNoDetail', 'NoDataSection'] as const;
+
+/** Com banda noData, `NoDataSection` é o que o serializer deriva: fica ausente no modelo. */
+function lerWhenNoDataType(ctx: Ctx, root: XmlNode, path: string): WhenNoDataType | undefined {
+  const valor = oneOf(ctx, attr(root, 'whenNoDataType'), WHEN_NO_DATA_TYPES, 'whenNoDataType', path);
+  return valor === 'NoDataSection' && child(root, 'noData') !== undefined ? undefined : valor;
+}
+
+/** Atributos da raiz que o modelo lê; o resto é guardado. */
 const ATRIBUTOS_DA_RAIZ = [
   'name',
   'dpi',
+  'whenNoDataType',
+  'titleNewPage',
+  'summaryNewPage',
+  'summaryWithPageHeaderAndFooter',
+  'floatColumnFooter',
+  'ignorePagination',
   'columnCount',
   'pageWidth',
   'pageHeight',
@@ -943,11 +979,6 @@ const ATRIBUTOS_DA_RAIZ = [
   'bottomMargin',
 ] as const;
 
-/** Com banda noData, `whenNoDataType="NoDataSection"` é o que o serializer deriva: não precisa ser guardado. */
-function atributosDaRaiz(root: XmlNode): readonly string[] {
-  const derivado = child(root, 'noData') !== undefined && attr(root, 'whenNoDataType') === 'NoDataSection';
-  return derivado ? [...ATRIBUTOS_DA_RAIZ, 'whenNoDataType'] : ATRIBUTOS_DA_RAIZ;
-}
 
 const FILHOS_DA_RAIZ = [
   'property',
@@ -1049,7 +1080,7 @@ export function parseJrxml(xml: string): Result<ReportTemplate, ParseError[]> {
     styles,
     dataContract,
     bands: parseBandSet(ctx, root),
-    ...opt('preservado', preservar(root, atributosDaRaiz(root), FILHOS_DA_RAIZ)),
+    ...opt('preservado', preservar(root, ATRIBUTOS_DA_RAIZ, FILHOS_DA_RAIZ)),
   };
 
   if (ctx.errors.length > 0) return { ok: false, errors: ctx.errors };

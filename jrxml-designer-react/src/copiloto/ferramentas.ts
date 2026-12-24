@@ -59,6 +59,11 @@ import {
   removerGrupo,
 } from '../store/mutacoes';
 
+/** O que `opcoes_json` do definir_grupo aceita (REP-14): o descritor do grupo sem nome, expressão e bandas. */
+const OPCOES_DO_GRUPO = Object.fromEntries(
+  Object.entries(CATALOGO_PARA_IA.objetos.group).filter(([k]) => !['name', 'expression', 'header', 'footer', 'startNewPage'].includes(k)),
+);
+
 // ---------------------------------------------------------------- tipos
 
 /** Nomes das ferramentas: espelho EXATO de `ConversaDoCopiloto.FERRAMENTAS_PERMITIDAS` no starter. */
@@ -185,6 +190,9 @@ export const DECLARACOES_DAS_FERRAMENTAS: readonly DeclaracaoDeFerramenta[] = [
         cabecalho: numero('altura do cabeçalho do grupo; 0 remove'),
         rodape: numero('altura do rodapé do grupo; 0 remove'),
         novaPagina: booleano('cada grupo começa em página nova'),
+        opcoes_json: texto(
+          'objeto JSON com as demais opções do grupo: startNewColumn, resetPageNumber, reprintHeaderOnEachPage, keepTogether, minHeightToStartNewPage, footerPosition',
+        ),
       },
       ['nome'],
     ),
@@ -440,6 +448,11 @@ const EXECUTORES: Record<NomeDaFerramenta, (t: ReportTemplate, a: Args) => Saida
       atual = atualizarGrupo(nome, { expression: a.expressao })(atual);
     }
     if (typeof a.novaPagina === 'boolean') atual = atualizarGrupo(nome, { startNewPage: a.novaPagina ? true : undefined })(atual);
+    if (a.opcoes_json !== undefined) {
+      const opcoes = lerJson(a.opcoes_json, 'opcoes_json');
+      recusarSe(conferirObjeto(OPCOES_DO_GRUPO, opcoes, 'opcoes', false));
+      atual = atualizarGrupo(nome, opcoes)(atual);
+    }
     for (const [arg, parte] of [['cabecalho', 'header'], ['rodape', 'footer']] as const) {
       const altura = a[arg];
       if (typeof altura !== 'number') continue;

@@ -1,7 +1,7 @@
 /**
  * Modelo de domínio do jrxml-core (RFC-001 §3).
  */
-export type { Bounds, Box, HorizontalAlign, LineStyle, NoXml, PageFormat, Pen, Preservado, VerticalAlign } from './primitives.js';
+export type { Bounds, Box, HorizontalAlign, LineStyle, NoXml, PageFormat, Pen, Preservado, VerticalAlign, WhenNoDataType } from './primitives.js';
 export { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA } from './primitives.js';
 export type { ConditionalStyle, Style, StyleProps } from './styles.js';
 export type {
@@ -32,7 +32,7 @@ export type {
   TextField,
 } from './elements.js';
 export { contarColunasFolha, eGrupoDeColunas } from './elements.js';
-export type { Band, BandSet, Group } from './bands.js';
+export type { Band, BandSet, FooterPosition, Group } from './bands.js';
 export type {
   DataContract,
   FieldDecl,

@@ -2,7 +2,8 @@
  * Gerenciador de grupos com subtotais (Fase 3, bloco 5 / RFC-004 §8).
  * Vive no painel de documento (sem seleção), ao lado dos estilos.
  */
-import { Accordion, ActionIcon, Badge, Button, Checkbox, Group, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core';
+import type { FooterPosition } from '@archbase/reportlenz-jrxml-core';
+import { Accordion, ActionIcon, Badge, Button, Checkbox, Group, NumberInput, Select, Stack, Text, TextInput, Tooltip } from '@mantine/core';
 import { useState } from 'react';
 import { ExpressionEditor } from '../expression/ExpressionEditor';
 import { escopoMaster } from '../expression/sugestoes';
@@ -14,6 +15,22 @@ import {
   atualizarGrupo,
   removerGrupo,
 } from '../store/mutacoes';
+
+/** Opções liga/desliga do grupo (REP-14), com o rótulo do painel. */
+const OPCOES_BOOLEANAS = [
+  ['startNewColumn', 'nova coluna'],
+  ['resetPageNumber', 'reiniciar nº da página'],
+  ['reprintHeaderOnEachPage', 'repetir cabeçalho em cada página'],
+  ['keepTogether', 'manter o grupo junto'],
+] as const;
+
+/** `footerPosition` do JR 7 (REP-14). */
+const POSICOES_DO_RODAPE: Array<{ value: FooterPosition; label: string }> = [
+  { value: 'Normal', label: 'Logo após o grupo (padrão)' },
+  { value: 'StackAtBottom', label: 'Empilhado no pé da página' },
+  { value: 'ForceAtBottom', label: 'Forçado no pé da página' },
+  { value: 'CollateAtBottom', label: 'No pé, junto dos outros rodapés' },
+];
 
 export function GerenciadorDeGrupos() {
   const template = useDocumentoStore((s) => s.template);
@@ -115,6 +132,45 @@ export function GerenciadorDeGrupos() {
                   >
                     ×
                   </ActionIcon>
+                </Group>
+
+                {/* REP-14: demais opções do grupo */}
+                <Group gap={6}>
+                  {OPCOES_BOOLEANAS.map(([chave, rotulo]) => (
+                    <Checkbox
+                      key={chave}
+                      size="xs"
+                      label={rotulo}
+                      aria-label={`${rotulo} ${grupo.name}`}
+                      checked={grupo[chave] ?? false}
+                      onChange={(e) => mutarTemplate(atualizarGrupo(grupo.name, { [chave]: e.currentTarget.checked }))}
+                    />
+                  ))}
+                </Group>
+                <Group gap={6} wrap="nowrap" align="flex-end">
+                  <NumberInput
+                    size="xs"
+                    w={120}
+                    label="Altura mín. (pt)"
+                    aria-label={`altura mínima para começar ${grupo.name}`}
+                    description="para começar na página"
+                    min={0}
+                    allowDecimal={false}
+                    value={grupo.minHeightToStartNewPage ?? ''}
+                    onChange={(v) => mutarTemplate(atualizarGrupo(grupo.name, { minHeightToStartNewPage: typeof v === 'number' ? v : undefined }))}
+                  />
+                  <Select
+                    size="xs"
+                    style={{ flex: 1 }}
+                    label="Rodapé do grupo"
+                    aria-label={`posição do rodapé ${grupo.name}`}
+                    data={POSICOES_DO_RODAPE}
+                    value={grupo.footerPosition ?? 'Normal'}
+                    onChange={(v) =>
+                      mutarTemplate(atualizarGrupo(grupo.name, { footerPosition: POSICOES_DO_RODAPE.find((p) => p.value === v)?.value }))
+                    }
+                    allowDeselect={false}
+                  />
                 </Group>
 
                 {camposNumericos.length > 0 ? (

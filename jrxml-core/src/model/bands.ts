@@ -15,14 +15,29 @@ export interface Band {
 }
 
 /** Grupo com quebra por expressão (ex.: agrupar itens da fatura por seção). */
+/** Posição do rodapé do grupo (`footerPosition` do JRXML 7). */
+export type FooterPosition = 'Normal' | 'StackAtBottom' | 'ForceAtBottom' | 'CollateAtBottom';
+
 export interface Group {
   name: string;
   /** Expressão de quebra do grupo (ex.: `$F{categoria}`). */
   expression: string;
   header?: Band;
   footer?: Band;
-  /** Reinicia a numeração de página a cada quebra do grupo. */
+  /** Cada grupo começa numa página nova. */
   startNewPage?: boolean;
+  /** Cada grupo começa numa coluna nova (REP-14). */
+  startNewColumn?: boolean;
+  /** Reinicia a numeração de página a cada quebra do grupo (REP-14). */
+  resetPageNumber?: boolean;
+  /** Repete o cabeçalho do grupo em cada página que ele ocupa (REP-14). */
+  reprintHeaderOnEachPage?: boolean;
+  /** Tenta manter o grupo inteiro na mesma página (REP-14). */
+  keepTogether?: boolean;
+  /** Espaço mínimo (pt) que precisa sobrar na página para o grupo começar nela (REP-14). */
+  minHeightToStartNewPage?: number;
+  /** Onde o rodapé do grupo sai na página (REP-14). Ausente = `Normal`. */
+  footerPosition?: FooterPosition;
   /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
   preservado?: Preservado;
 }

@@ -134,6 +134,18 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-14: opções do grupo.
+    nome: 'cabeçalho do grupo repetido e grupo junto',
+    modelo: REFERENCIA_FATURA,
+    pedido:
+      'No grupo por_categoria, repita o cabeçalho do grupo em cada página que ele ocupar e tente manter cada categoria inteira na mesma página.',
+    aceite: ({ template }) => {
+      const g = template.bands.groups.find((x) => x.name === 'por_categoria');
+      if (!g) return 'grupo por_categoria sumiu';
+      return se(g.reprintHeaderOnEachPage === true && g.keepTogether === true, `opções ${json({ reprint: g.reprintHeaderOnEachPage, keep: g.keepTogether })}`);
+    },
+  },
+  {
     nome: 'campo novo no contrato e no cabeçalho',
     modelo: REFERENCIA_FATURA,
     pedido: 'Adicione um field "cliente_cnpj" (texto) ao contrato e mostre-o no pageHeader ao lado do texto que já existe.',
