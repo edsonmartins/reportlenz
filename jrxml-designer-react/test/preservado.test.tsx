@@ -20,14 +20,14 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
 	<field name="cliente" class="java.lang.String"/>
 	<detail>
 		<band height="60">
-			<element kind="textField" uuid="aaaa-1" x="0" y="0" width="200" height="20" markup="styled" evaluationTime="Report">
+			<element kind="textField" uuid="aaaa-1" x="0" y="0" width="200" height="20" hyperlinkType="Reference" evaluationTime="Report">
 				<expression><![CDATA[$F{cliente}]]></expression>
 				<box padding="2"><pen lineWidth="0.5"/></box>
 				<property name="com.jaspersoft.studio.unit.y" value="px"/>
 				<property name="com.jaspersoft.studio.unit.x" value="px"/>
 			</element>
 			<element kind="frame" uuid="aaaa-2" x="0" y="25" width="300" height="30">
-				<element kind="staticText" uuid="aaaa-3" x="2" y="2" width="100" height="20" markup="html">
+				<element kind="staticText" uuid="aaaa-3" x="2" y="2" width="100" height="20" hyperlinkType="LocalAnchor">
 					<text><![CDATA[Dentro]]></text>
 				</element>
 			</element>
@@ -55,7 +55,7 @@ describe('REP-10 · designer com o que o modelo não conhece', () => {
     const movido = atualizarBoundsDoElemento(CAMPO, { x: 40, y: 0, width: 200, height: 20 })(studio());
     const xml = serializeJrxml(movido);
     expect(xml).toContain('x="40"');
-    expect(xml).toContain('evaluationTime="Report" uuid="aaaa-1" markup="styled"');
+    expect(xml).toContain('evaluationTime="Report" uuid="aaaa-1" hyperlinkType="Reference"');
     expect(xml).toContain('<box padding="2">');
     expect(xml).toContain('<lastPageFooter height="20"/>');
   });
@@ -65,10 +65,10 @@ describe('REP-10 · designer com o que o modelo não conhece', () => {
     const elementos = t.bands.detail[0]!.elements;
     const { template } = colarElementos(t, { tipo: 'detail', indice: 0 }, elementos, 10);
     const [, , campo, frame] = template.bands.detail[0]!.elements;
-    expect(campo?.preservado?.atributos).toEqual({ markup: 'styled' });
+    expect(campo?.preservado?.atributos).toEqual({ hyperlinkType: 'Reference' });
     expect(campo?.preservado?.filhos?.map((f) => f.tag)).toEqual(['box', 'property', 'property']);
     expect(frame?.preservado).toBeUndefined();
-    expect((frame as FrameElement).elements[0]?.preservado?.atributos).toEqual({ markup: 'html' });
+    expect((frame as FrameElement).elements[0]?.preservado?.atributos).toEqual({ hyperlinkType: 'LocalAnchor' });
     // O original não perde o dele.
     expect(t.bands.detail[0]!.elements[0]?.preservado?.atributos?.uuid).toBe('aaaa-1');
   });
@@ -77,7 +77,7 @@ describe('REP-10 · designer com o que o modelo não conhece', () => {
     const t = studio();
     const ok = executarFerramenta(t, 'definir_propriedades', json({ caminho: 'detail[0]/0', propriedades_json: json({ pattern: '#,##0' }) }));
     expect(ok.resultado.ok).toBe(true);
-    expect(ok.template?.bands.detail[0]?.elements[0]?.preservado?.atributos?.markup).toBe('styled');
+    expect(ok.template?.bands.detail[0]?.elements[0]?.preservado?.atributos?.hyperlinkType).toBe('Reference');
 
     for (const props of [{ preservado: { atributos: { x: '1' } } }, { preservado: null }]) {
       const r = executarFerramenta(t, 'definir_propriedades', json({ caminho: 'detail[0]/0', propriedades_json: json(props) }));
@@ -100,7 +100,7 @@ describe('REP-10 · designer com o que o modelo não conhece', () => {
 
     act(() => useDocumentoStore.getState().selecionar(CAMPO));
     const aviso = within(screen.getByTestId('painel-propriedades')).getByTestId('aviso-preservado');
-    expect(aviso).toHaveTextContent('markup="styled"');
+    expect(aviso).toHaveTextContent('hyperlinkType="Reference"');
     expect(aviso).toHaveTextContent('<property> ×2');
   });
 

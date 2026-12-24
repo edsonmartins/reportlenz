@@ -20,7 +20,7 @@
 import type { ParseError, ValidationResult } from '../errors.js';
 import type { Band } from '../model/bands.js';
 import type { FieldDecl } from '../model/contract.js';
-import type { Avaliacao, ColunaDeTabela, Element, TableCell } from '../model/elements.js';
+import type { Avaliacao, ColunaDeTabela, Element, Link, TableCell } from '../model/elements.js';
 import type { NoXml, Preservado } from '../model/primitives.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { colecaoDoDatasource, datasourceCampo } from '../model/datasource.js';
@@ -124,6 +124,34 @@ function checkAvaliacao(ctx: Ctx, el: Avaliacao, scope: Scope, path: string): vo
   }
 }
 
+/** Expressão que cada tipo de hyperlink usa (REP-21); sem ela o link sai morto no PDF. */
+const EXIGIDA_PELO_LINK: Partial<Record<NonNullable<Link['linkType']>, readonly (keyof Link)[]>> = {
+  Reference: ['hyperlinkReferenceExpression'],
+  LocalAnchor: ['hyperlinkAnchorExpression'],
+  LocalPage: ['hyperlinkPageExpression'],
+  RemoteAnchor: ['hyperlinkReferenceExpression', 'hyperlinkAnchorExpression'],
+  RemotePage: ['hyperlinkReferenceExpression', 'hyperlinkPageExpression'],
+};
+
+/** Hyperlink, âncora e marcador (REP-21): expressões no escopo e coerência entre tipo e expressões. */
+function checkLink(ctx: Ctx, el: Link, scope: Scope, path: string): void {
+  for (const nome of [
+    'anchorNameExpression',
+    'hyperlinkReferenceExpression',
+    'hyperlinkAnchorExpression',
+    'hyperlinkPageExpression',
+    'hyperlinkTooltipExpression',
+  ] as const) {
+    checkExpr(ctx, el[nome], scope, path);
+  }
+  for (const nome of (el.linkType && EXIGIDA_PELO_LINK[el.linkType]) || []) {
+    if (el[nome] === undefined) report(ctx, 'INVALID_ATTRIBUTE', `hyperlink ${el.linkType} exige ${nome}`, path);
+  }
+  if (el.bookmarkLevel !== undefined && el.anchorNameExpression === undefined) {
+    report(ctx, 'INVALID_ATTRIBUTE', 'bookmarkLevel exige anchorNameExpression (o marcador aponta para a âncora)', path);
+  }
+}
+
 function checkStyleRef(ctx: Ctx, styleRef: string | undefined, path: string): void {
   if (styleRef !== undefined && !ctx.styleNames.has(styleRef)) {
     report(ctx, 'INVALID_ATTRIBUTE', `referência a estilo inexistente: "${styleRef}"`, path);
@@ -152,11 +180,13 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
     case 'textField':
       checkExpr(ctx, el.expression, scope, path);
       checkAvaliacao(ctx, el, scope, path);
+      checkLink(ctx, el, scope, path);
       el.conditionalStyles?.forEach((cs, i) => checkExpr(ctx, cs.conditionExpression, scope, `${path}/conditionalStyles[${i}]`));
       return;
     case 'image':
       checkExpr(ctx, el.expression, scope, path);
       checkAvaliacao(ctx, el, scope, path);
+      checkLink(ctx, el, scope, path);
       return;
     case 'barcode':
       checkExpr(ctx, el.expression, scope, path);

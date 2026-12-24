@@ -31,6 +31,14 @@ export type {
   TableColumnGroup,
   TableElement,
   ListElement,
+  Link,
+  HyperlinkType,
+  HyperlinkTarget,
+  LineSpacing,
+  Markup,
+  Paragraph,
+  TabStop,
+  TextoRico,
   TextField,
 } from './elements.js';
 export { contarColunasFolha, eGrupoDeColunas } from './elements.js';

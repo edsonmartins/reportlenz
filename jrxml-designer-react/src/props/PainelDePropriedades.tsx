@@ -29,11 +29,17 @@ import type {
   BarcodeType,
   Element,
   EvaluationTime,
+  HyperlinkTarget,
+  HyperlinkType,
+  LineSpacing,
+  Link,
   ListElement,
+  Markup,
   PositionType,
   StretchType,
   StyleProps,
   SubreportReturnValue,
+  TextoRico,
   VariableCalculation,
 } from '@archbase/reportlenz-jrxml-core';
 import { BARCODES, BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
@@ -47,7 +53,7 @@ import { GerenciadorDeGrupos } from './GerenciadorDeGrupos';
 import { PainelDaPagina } from './PainelDaPagina';
 import { escopoMaster } from '../expression/sugestoes';
 import { useDocumentoStore, obterBanda } from '../store/documentoStore';
-import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento, definirLayout, definirRetornosDoSubreport } from '../store/mutacoes';
+import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento, definirLayout, definirLink, definirMarkup, definirParagrafo, definirRetornosDoSubreport } from '../store/mutacoes';
 import { comCampoNaLista } from '../palette/inserir';
 import { resolverPropDeEstilo } from './heranca';
 
@@ -78,6 +84,50 @@ const CALCULOS_DO_RETORNO: Array<{ value: VariableCalculation; label: string }> 
   { value: 'Variance', label: 'Variância' },
   { value: 'System', label: 'Sistema' },
   { value: 'First', label: 'Primeiro' },
+];
+
+/** Marcação do texto (REP-21). */
+const MARCACOES: Array<{ value: Markup; label: string }> = [
+  { value: 'none', label: 'Nenhuma (texto puro)' },
+  { value: 'styled', label: 'Styled (<style>)' },
+  { value: 'html', label: 'HTML (<b>, <i>, <br>…)' },
+  { value: 'rtf', label: 'RTF' },
+];
+
+/** Entrelinha do parágrafo (REP-21). */
+const ENTRELINHAS: Array<{ value: LineSpacing; label: string }> = [
+  { value: 'Single', label: 'Simples (padrão)' },
+  { value: '1_1_2', label: 'Uma e meia' },
+  { value: 'Double', label: 'Dupla' },
+  { value: 'AtLeast', label: 'No mínimo (pt)' },
+  { value: 'Fixed', label: 'Fixa (pt)' },
+  { value: 'Proportional', label: 'Proporcional (fator)' },
+];
+
+/** Tipos de hyperlink (REP-21). */
+const TIPOS_DE_LINK: Array<{ value: HyperlinkType; label: string }> = [
+  { value: 'None', label: 'Sem link' },
+  { value: 'Reference', label: 'URL' },
+  { value: 'LocalAnchor', label: 'Âncora deste relatório' },
+  { value: 'LocalPage', label: 'Página deste relatório' },
+  { value: 'RemoteAnchor', label: 'Âncora de outro documento' },
+  { value: 'RemotePage', label: 'Página de outro documento' },
+];
+
+/** Expressões de destino que cada tipo de link usa (o painel mostra só estas). */
+const DESTINOS_DO_LINK_NO_PAINEL: Record<Exclude<HyperlinkType, 'None'>, ReadonlyArray<keyof Link>> = {
+  Reference: ['hyperlinkReferenceExpression'],
+  LocalAnchor: ['hyperlinkAnchorExpression'],
+  LocalPage: ['hyperlinkPageExpression'],
+  RemoteAnchor: ['hyperlinkReferenceExpression', 'hyperlinkAnchorExpression'],
+  RemotePage: ['hyperlinkReferenceExpression', 'hyperlinkPageExpression'],
+};
+
+const DESTINOS_DE_JANELA: Array<{ value: HyperlinkTarget; label: string }> = [
+  { value: 'Self', label: 'Mesma janela (padrão)' },
+  { value: 'Blank', label: 'Nova janela' },
+  { value: 'Parent', label: 'Janela mãe' },
+  { value: 'Top', label: 'Janela de topo' },
 ];
 
 /** Nomes legíveis das simbologias (REP-22 trouxe UPC, Codabar, EAN-128 e as postais). */
@@ -456,6 +506,128 @@ export function PainelDePropriedades() {
     return linhasDaAvaliacao;
   };
 
+  // REP-21: marcação e parágrafo (staticText e textField).
+  const textoRico = (el: TextoRico) => {
+    const p = el.paragraph ?? {};
+    const linhasDoTexto = [
+      {
+        id: 'markup',
+        rotulo: 'Marcação',
+        no: (
+          <Linha key="markup" id="markup" rotulo="Marcação">
+            <Select
+              size="xs"
+              aria-label="Marcação"
+              data={MARCACOES}
+              value={el.markup ?? 'none'}
+              onChange={(v) => mutarTemplate(definirMarkup(caminho, v ?? 'none'))}
+              allowDeselect={false}
+            />
+          </Linha>
+        ),
+      },
+      {
+        id: 'lineSpacing',
+        rotulo: 'Entrelinha',
+        no: (
+          <Linha key="lineSpacing" id="lineSpacing" rotulo="Entrelinha">
+            <Select
+              size="xs"
+              aria-label="Entrelinha"
+              data={ENTRELINHAS}
+              value={p.lineSpacing ?? 'Single'}
+              onChange={(v) =>
+                mutarTemplate(
+                  definirParagrafo(caminho, {
+                    lineSpacing: v === 'Single' || !v ? undefined : v,
+                    // O tamanho só vale nas entrelinhas medidas.
+                    ...(v === 'AtLeast' || v === 'Fixed' || v === 'Proportional' ? {} : { lineSpacingSize: undefined }),
+                  }),
+                )
+              }
+              allowDeselect={false}
+            />
+          </Linha>
+        ),
+      },
+    ];
+    if (p.lineSpacing === 'AtLeast' || p.lineSpacing === 'Fixed' || p.lineSpacing === 'Proportional') {
+      linhasDoTexto.push(
+        numero('lineSpacingSize', p.lineSpacing === 'Proportional' ? 'Fator da entrelinha' : 'Entrelinha (pt)', p.lineSpacingSize ?? 1, (v) =>
+          mutarTemplate(definirParagrafo(caminho, { lineSpacingSize: v })),
+        ),
+      );
+    }
+    linhasDoTexto.push(
+      numero('firstLineIndent', 'Recuo da 1ª linha (pt)', p.firstLineIndent ?? 0, (v) =>
+        mutarTemplate(definirParagrafo(caminho, { firstLineIndent: v === 0 ? undefined : v })),
+      ),
+      numero('leftIndent', 'Recuo à esquerda (pt)', p.leftIndent ?? 0, (v) =>
+        mutarTemplate(definirParagrafo(caminho, { leftIndent: v === 0 ? undefined : v })),
+      ),
+    );
+    return linhasDoTexto;
+  };
+
+  // REP-21: hyperlink, âncora e marcador do PDF (textField e image).
+  const link = (el: Link) => {
+    const tipo = el.linkType ?? 'None';
+    const usa = (nome: keyof Link) => (tipo === 'None' ? false : DESTINOS_DO_LINK_NO_PAINEL[tipo].includes(nome));
+    const expressaoDoLink = (nome: keyof Link & `${string}Expression`, rotulo: string) =>
+      expressao(nome, rotulo, el[nome] ?? '', (v) => mutarTemplate(definirLink(caminho, { [nome]: v.trim() ? v : undefined })));
+    const linhasDoLink = [
+      {
+        id: 'linkType',
+        rotulo: 'Link',
+        no: (
+          <Linha key="linkType" id="linkType" rotulo="Link">
+            <Select
+              size="xs"
+              aria-label="Link"
+              data={TIPOS_DE_LINK}
+              value={tipo}
+              onChange={(v) => mutarTemplate(definirLink(caminho, { linkType: v ?? 'None' }))}
+              allowDeselect={false}
+            />
+          </Linha>
+        ),
+      },
+    ];
+    if (usa('hyperlinkReferenceExpression')) linhasDoLink.push(expressaoDoLink('hyperlinkReferenceExpression', tipo === 'Reference' ? 'URL do link' : 'Documento de destino'));
+    if (usa('hyperlinkAnchorExpression')) linhasDoLink.push(expressaoDoLink('hyperlinkAnchorExpression', 'Âncora de destino'));
+    if (usa('hyperlinkPageExpression')) linhasDoLink.push(expressaoDoLink('hyperlinkPageExpression', 'Página de destino'));
+    if (tipo !== 'None') {
+      if (usa('hyperlinkReferenceExpression')) {
+        linhasDoLink.push({
+          id: 'linkTarget',
+          rotulo: 'Abrir em',
+          no: (
+            <Linha key="linkTarget" id="linkTarget" rotulo="Abrir em">
+              <Select
+                size="xs"
+                aria-label="Abrir em"
+                data={DESTINOS_DE_JANELA}
+                value={el.linkTarget ?? 'Self'}
+                onChange={(v) => mutarTemplate(definirLink(caminho, { linkTarget: v === 'Self' || !v ? undefined : v }))}
+                allowDeselect={false}
+              />
+            </Linha>
+          ),
+        });
+      }
+      linhasDoLink.push(expressaoDoLink('hyperlinkTooltipExpression', 'Dica do link'));
+    }
+    linhasDoLink.push(expressaoDoLink('anchorNameExpression', 'Âncora (nome)'));
+    if (el.anchorNameExpression !== undefined) {
+      linhasDoLink.push(
+        numero('bookmarkLevel', 'Nível no sumário do PDF', el.bookmarkLevel ?? 0, (v) =>
+          mutarTemplate(definirLink(caminho, { bookmarkLevel: v > 0 ? v : undefined })),
+        ),
+      );
+    }
+    return linhasDoLink;
+  };
+
   const linhas: Array<{ id: string; rotulo: string; no: ReactNode }> = [
     // ---- posição e tamanho (sempre locais)
     numero('x', 'X (pt)', b.x, (v) => mudarBounds({ x: v })),
@@ -611,7 +783,7 @@ export function PainelDePropriedades() {
   // ---- específicos por kind (3.1)
   switch (elemento.kind) {
     case 'staticText':
-      linhas.push(texto('text', 'Texto', elemento.text, (v) => mudarElemento((el) => ({ ...el, text: v }) as Element)));
+      linhas.push(texto('text', 'Texto', elemento.text, (v) => mudarElemento((el) => ({ ...el, text: v }) as Element)), ...textoRico(elemento));
       break;
     case 'textField':
       linhas.push(
@@ -653,6 +825,8 @@ export function PainelDePropriedades() {
           ),
         },
         ...avaliacao(elemento),
+        ...textoRico(elemento),
+        ...link(elemento),
       );
       break;
     case 'image':
@@ -675,6 +849,7 @@ export function PainelDePropriedades() {
           ),
         },
         ...avaliacao(elemento),
+        ...link(elemento),
       );
       break;
     case 'barcode':

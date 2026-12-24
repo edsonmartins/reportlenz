@@ -74,7 +74,7 @@ function conteudo(el: Element, zoom: number): ReactNode {
   };
   switch (el.kind) {
     case 'staticText':
-      return <div style={base}>{el.text}</div>;
+      return <div style={base}>{el.markup === 'styled' || el.markup === 'html' ? semMarcacao(el.text) : el.text}</div>;
     case 'textField':
       return <div style={{ ...base, color: 'var(--mantine-color-blue-7)', fontStyle: 'italic' }}>{el.expression}</div>;
     case 'image':
@@ -281,4 +281,14 @@ function posicaoDoHandle(dir: Direcao): CSSProperties {
     c.marginTop = -3.5;
   }
   return c;
+}
+
+/** Texto de styled/html sem as tags, para a aproximação do canvas (REP-21); `<br>` vira quebra de linha. */
+export function semMarcacao(texto: string): string {
+  return texto
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
 }

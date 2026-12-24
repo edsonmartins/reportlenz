@@ -45,7 +45,7 @@ describe('REP-10 · JRXML do Studio abre e salva sem perder o que o modelo não 
       'reprintHeaderOnEachPage="true" keepTogether="true"',
       '<property name="com.jaspersoft.studio.layout"',
       'printRepeatedValues="false"',
-      'positionType="Float" stretchType="ElementGroupHeight" removeLineWhenBlank="true" evaluationTime="Report" uuid="1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" markup="styled" hyperlinkType="Reference" hyperlinkTarget="Blank"',
+      'positionType="Float" stretchType="ElementGroupHeight" removeLineWhenBlank="true" markup="styled" evaluationTime="Report" uuid="1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" hyperlinkType="Reference" hyperlinkTarget="Blank"',
       '<hyperlinkReferenceExpression><![CDATA["https://exemplo.invalid/pedidos?c=" + $F{codigo}]]></hyperlinkReferenceExpression>',
       '<box padding="2">',
       '<bottomPen lineWidth="1.0" lineColor="#333333"/>',
@@ -71,15 +71,17 @@ describe('REP-10 · JRXML do Studio abre e salva sem perder o que o modelo não 
   it('o guardado fica no nó de onde veio, fora das propriedades que o designer edita', () => {
     const titulo = modelo.bands.title?.elements[0] as TextField;
     expect(titulo.kind).toBe('textField');
-    // REP-11 e REP-12: lidos pelo modelo, saíram do guardado.
+    // REP-11, REP-12 e REP-21: lidos pelo modelo, saíram do guardado.
     expect(titulo).toMatchObject({ evaluationTime: 'Report', positionType: 'Float', stretchType: 'ElementGroupHeight', removeLineWhenBlank: true });
+    expect(titulo).toMatchObject({ markup: 'styled', paragraph: { lineSpacing: 'Single' } });
+    expect(titulo.hyperlinkReferenceExpression).toBe('"https://exemplo.invalid/pedidos?c=" + $F{codigo}');
+    // hyperlinkType/hyperlinkTarget são os nomes antigos; no JR 7 são linkType/linkTarget. Seguem guardados.
     expect(titulo.preservado?.atributos).toEqual({
       uuid: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
-      markup: 'styled',
       hyperlinkType: 'Reference',
       hyperlinkTarget: 'Blank',
     });
-    expect(titulo.preservado?.filhos?.map((f) => f.tag)).toEqual(['hyperlinkReferenceExpression', 'property', 'box', 'paragraph']);
+    expect(titulo.preservado?.filhos?.map((f) => f.tag)).toEqual(['property', 'box']);
     expect(modelo.preservado?.filhos?.map((f) => f.tag)).toEqual(['import', 'lastPageFooter']);
     // REP-14: opções do grupo e do relatório são lidas pelo modelo.
     expect(modelo.bands.groups[0]).toMatchObject({ keepTogether: true, reprintHeaderOnEachPage: true });
@@ -97,7 +99,7 @@ describe('REP-10 · regras do que é guardado', () => {
   it('editar o elemento mantém o guardado, e o que o modelo emite vence um atributo guardado de mesmo nome', () => {
     const t = ler(
       relatorio(`	<title height="40">
-		<element kind="staticText" x="0" y="0" width="100" height="20" markup="styled">
+		<element kind="staticText" x="0" y="0" width="100" height="20" hyperlinkType="Reference">
 			<text><![CDATA[A]]></text>
 		</element>
 	</title>`),
@@ -109,7 +111,7 @@ describe('REP-10 · regras do que é guardado', () => {
     const xml = serializeJrxml({ ...t, bands: { ...t.bands, title: { ...t.bands.title!, elements: [editado] } } });
     expect(xml).toContain('x="30"');
     expect(xml).not.toContain('x="999"');
-    expect(xml).toContain('markup="styled"');
+    expect(xml).toContain('hyperlinkType="Reference"');
   });
 
   it('whenNoDataType: o derivado da banda noData fica ausente; outro valor vai para o modelo', () => {

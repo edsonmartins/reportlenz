@@ -11,7 +11,7 @@
  */
 import type { Band, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl } from '../model/contract.js';
-import type { BarcodeElement, ColunaDeTabela, Element, FrameElement, ImageElement, ListElement, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
+import type { BarcodeElement, ColunaDeTabela, Element, FrameElement, ImageElement, Link, ListElement, Paragraph, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { PROPRIEDADE_DATASOURCE } from '../model/datasource.js';
 import type { NoXml, Pen, Preservado } from '../model/primitives.js';
@@ -303,8 +303,68 @@ function writeFimDoElemento(w: Writer, el: Element): void {
   writeGuardados(w, el.preservado);
 }
 
+/** Atributos de hyperlink/marcador (REP-21), com os nomes do JRXML 7. */
+function linkAttrs(el: Link): Pares {
+  return [
+    ['linkType', el.linkType],
+    ['linkTarget', el.linkTarget],
+    ['bookmarkLevel', el.bookmarkLevel],
+  ];
+}
+
+const EXPRESSOES_DE_LINK = [
+  'anchorNameExpression',
+  'hyperlinkReferenceExpression',
+  'hyperlinkAnchorExpression',
+  'hyperlinkPageExpression',
+  'hyperlinkTooltipExpression',
+] as const;
+
+/** Expressões de âncora e hyperlink, na ordem do `JRXmlWriter` 7.1.1. */
+function writeLink(w: Writer, el: Link): void {
+  for (const nome of EXPRESSOES_DE_LINK) {
+    const expressao = el[nome];
+    if (expressao !== undefined) w.line(`<${nome}>${cdata(expressao)}</${nome}>`);
+  }
+}
+
+/** `<paragraph>` com as tabulações (REP-21); nada quando ausente. */
+function writeParagrafo(w: Writer, p: Paragraph | undefined): void {
+  if (!p) return;
+  const abertura = `<paragraph${attrs(
+    comGuardados(
+      [
+        ['lineSpacing', p.lineSpacing],
+        ['lineSpacingSize', p.lineSpacingSize],
+        ['firstLineIndent', p.firstLineIndent],
+        ['leftIndent', p.leftIndent],
+        ['rightIndent', p.rightIndent],
+        ['spacingBefore', p.spacingBefore],
+        ['spacingAfter', p.spacingAfter],
+        ['tabStopWidth', p.tabStopWidth],
+      ],
+      p.preservado,
+    ),
+  )}`;
+  if (!p.tabStops?.length && !p.preservado?.filhos?.length) {
+    w.line(`${abertura}/>`);
+    return;
+  }
+  w.block(`${abertura}>`, '</paragraph>', () => {
+    for (const ts of p.tabStops ?? []) {
+      w.line(`<tabStop${attrs([
+        ['position', ts.position],
+        ['alignment', ts.alignment],
+      ])}/>`);
+    }
+    writeGuardados(w, p.preservado);
+  });
+}
+
 function writeTextField(w: Writer, el: TextField): void {
   const open = `<element${elementOpenAttrs(el, 'textField', [
+    ['markup', el.markup],
+    ...linkAttrs(el),
     ['pattern', el.pattern],
     ['blankWhenNull', el.blankWhenNull],
     ['textAdjust', el.textAdjust],
@@ -312,13 +372,16 @@ function writeTextField(w: Writer, el: TextField): void {
     ['evaluationGroup', el.evaluationGroup],
   ])}>`;
   w.block(open, '</element>', () => {
+    writeParagrafo(w, el.paragraph);
     w.line(`<expression>${cdata(el.expression)}</expression>`);
+    writeLink(w, el);
     writeFimDoElemento(w, el);
   });
 }
 
 function writeImage(w: Writer, el: ImageElement): void {
   const open = `<element${elementOpenAttrs(el, 'image', [
+    ...linkAttrs(el),
     ['scaleImage', el.scaleImage],
     ['onErrorType', el.onErrorType],
     ['evaluationTime', el.evaluationTime],
@@ -326,6 +389,7 @@ function writeImage(w: Writer, el: ImageElement): void {
   ])}>`;
   w.block(open, '</element>', () => {
     w.line(`<expression>${cdata(el.expression)}</expression>`);
+    writeLink(w, el);
     writeFimDoElemento(w, el);
   });
 }
@@ -471,7 +535,8 @@ function writeFrame(w: Writer, el: FrameElement): void {
 function writeElement(w: Writer, el: Element): void {
   switch (el.kind) {
     case 'staticText':
-      w.block(`<element${elementOpenAttrs(el, 'staticText')}>`, '</element>', () => {
+      w.block(`<element${elementOpenAttrs(el, 'staticText', [['markup', el.markup]])}>`, '</element>', () => {
+        writeParagrafo(w, el.paragraph);
         w.line(`<text>${cdata(el.text)}</text>`);
         writeFimDoElemento(w, el);
       });
