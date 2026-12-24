@@ -42,7 +42,7 @@ describe('REP-10 · JRXML do Studio abre e salva sem perder o que o modelo não 
       '<property name="com.jaspersoft.studio.parameter.label" value="Título"/>',
       '<property name="com.jaspersoft.studio.field.label" value="Cliente"/>',
       'incrementType="Report"',
-      'keepTogether="true" reprintHeaderOnEachPage="true"',
+      'reprintHeaderOnEachPage="true" keepTogether="true"',
       '<property name="com.jaspersoft.studio.layout"',
       'printRepeatedValues="false"',
       'positionType="Float" stretchType="ElementGroupHeight" removeLineWhenBlank="true" evaluationTime="Report" uuid="1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" markup="styled" hyperlinkType="Reference" hyperlinkTarget="Blank"',
@@ -81,7 +81,11 @@ describe('REP-10 · JRXML do Studio abre e salva sem perder o que o modelo não 
     });
     expect(titulo.preservado?.filhos?.map((f) => f.tag)).toEqual(['hyperlinkReferenceExpression', 'property', 'box', 'paragraph']);
     expect(modelo.preservado?.filhos?.map((f) => f.tag)).toEqual(['import', 'lastPageFooter']);
-    expect(modelo.bands.groups[0]?.preservado?.atributos).toEqual({ keepTogether: 'true', reprintHeaderOnEachPage: 'true' });
+    // REP-14: opções do grupo e do relatório são lidas pelo modelo.
+    expect(modelo.bands.groups[0]).toMatchObject({ keepTogether: true, reprintHeaderOnEachPage: true });
+    expect(modelo.bands.groups[0]?.preservado).toBeUndefined();
+    expect(modelo.pageFormat).toMatchObject({ whenNoDataType: 'AllSectionsNoDetail', summaryWithPageHeaderAndFooter: true });
+    expect(modelo.preservado?.atributos).not.toHaveProperty('whenNoDataType');
   });
 
   it('o template do Studio passa no validateContract, inclusive as expressões guardadas', () => {
@@ -108,11 +112,13 @@ describe('REP-10 · regras do que é guardado', () => {
     expect(xml).toContain('markup="styled"');
   });
 
-  it('whenNoDataType: o derivado da banda noData não é guardado; outro valor é', () => {
+  it('whenNoDataType: o derivado da banda noData fica ausente; outro valor vai para o modelo', () => {
     const comNoData = ler(relatorio('	<noData height="20"/>', ' whenNoDataType="NoDataSection"'));
     expect(comNoData.preservado).toBeUndefined();
+    expect(comNoData.pageFormat).not.toHaveProperty('whenNoDataType');
     const semNoData = ler(relatorio('', ' whenNoDataType="AllSectionsNoDetail"'));
-    expect(semNoData.preservado?.atributos).toEqual({ whenNoDataType: 'AllSectionsNoDetail' });
+    expect(semNoData.preservado).toBeUndefined();
+    expect(semNoData.pageFormat.whenNoDataType).toBe('AllSectionsNoDetail');
   });
 
   it('texto e atributos guardados sobrevivem a caracteres especiais e a "]]>"', () => {

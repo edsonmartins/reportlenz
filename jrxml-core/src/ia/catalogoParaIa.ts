@@ -14,7 +14,7 @@
  * tempo de execução, sobre os templates de referência.
  */
 import { sha256 } from '../hash/sha256.js';
-import type { Band, BandSet, Group } from '../model/bands.js';
+import type { Band, BandSet, FooterPosition, Group } from '../model/bands.js';
 import type { FieldDecl, ParamDecl, VariableDecl } from '../model/contract.js';
 import type {
   BreakElement,
@@ -34,7 +34,7 @@ import type {
   TableColumnGroup,
   TextField,
 } from '../model/elements.js';
-import type { Bounds, Box, PageFormat, Pen } from '../model/primitives.js';
+import type { Bounds, Box, PageFormat, Pen, WhenNoDataType } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
 import type { ConditionalStyle, Style, StyleProps } from '../model/styles.js';
 
@@ -227,6 +227,15 @@ const GROUP: Descritor<Group> = {
   header: { tipo: 'objeto', objeto: 'band', descricao: 'cabeçalho do grupo' },
   footer: { tipo: 'objeto', objeto: 'band', descricao: 'rodapé do grupo (subtotais)' },
   startNewPage: { tipo: 'booleano', descricao: 'cada grupo começa em página nova' },
+  startNewColumn: { tipo: 'booleano', descricao: 'cada grupo começa em coluna nova' },
+  resetPageNumber: { tipo: 'booleano', descricao: 'reinicia a numeração de página a cada grupo' },
+  reprintHeaderOnEachPage: { tipo: 'booleano', descricao: 'repete o cabeçalho do grupo em cada página que ele ocupa' },
+  keepTogether: { tipo: 'booleano', descricao: 'tenta manter o grupo inteiro na mesma página' },
+  minHeightToStartNewPage: { tipo: 'numero', minimo: 0, descricao: 'espaço mínimo (pt) que precisa sobrar para o grupo começar na página' },
+  footerPosition: enumProp(
+    enumDe<FooterPosition>({ Normal: true, StackAtBottom: true, ForceAtBottom: true, CollateAtBottom: true }),
+    'onde sai o rodapé do grupo: Normal (padrão) logo após o grupo; StackAtBottom/ForceAtBottom no pé da página',
+  ),
 };
 
 const PAGE_FORMAT: Descritor<PageFormat> = {
@@ -242,6 +251,15 @@ const PAGE_FORMAT: Descritor<PageFormat> = {
   columnSpacing: { tipo: 'numero', minimo: 0, descricao: 'espaço entre colunas', obrigatoria: true },
   printOrder: enumProp(enumDe<Valor<PageFormat['printOrder']>>({ Vertical: true, Horizontal: true }), 'ordem de preenchimento das colunas'),
   dpi: { tipo: 'numero', minimo: 1, descricao: 'DPI do documento gerado (vazio = 72); as medidas seguem em pt' },
+  whenNoDataType: enumProp(
+    enumDe<WhenNoDataType>({ NoPages: true, BlankPage: true, AllSectionsNoDetail: true, NoDataSection: true }),
+    'sem dados: NoPages (padrão) não gera páginas; BlankPage página em branco; AllSectionsNoDetail tudo menos o detail; NoDataSection a banda noData',
+  ),
+  titleNewPage: { tipo: 'booleano', descricao: 'o title sai sozinho na primeira página' },
+  summaryNewPage: { tipo: 'booleano', descricao: 'o summary sai numa página própria' },
+  summaryWithPageHeaderAndFooter: { tipo: 'booleano', descricao: 'a página do summary leva pageHeader e pageFooter' },
+  floatColumnFooter: { tipo: 'booleano', descricao: 'o columnFooter sobe para logo abaixo do último detail' },
+  ignorePagination: { tipo: 'booleano', descricao: 'uma página só, sem quebras (HTML e XLSX)' },
 };
 
 const ESCALAR = enumDe<ParamDecl['type']>({ string: true, integer: true, decimal: true, boolean: true, date: true, datetime: true });

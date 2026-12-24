@@ -527,7 +527,21 @@ function writeBandSection(w: Writer, tag: string, band: Band | undefined): void 
 }
 
 function writeGroup(w: Writer, group: Group): void {
-  const open = `<group${attrs(comGuardados([['name', group.name], ['startNewPage', group.startNewPage]], group.preservado))}>`;
+  const open = `<group${attrs(
+    comGuardados(
+      [
+        ['name', group.name],
+        ['startNewColumn', group.startNewColumn],
+        ['startNewPage', group.startNewPage],
+        ['resetPageNumber', group.resetPageNumber],
+        ['reprintHeaderOnEachPage', group.reprintHeaderOnEachPage],
+        ['minHeightToStartNewPage', group.minHeightToStartNewPage],
+        ['footerPosition', group.footerPosition],
+        ['keepTogether', group.keepTogether],
+      ],
+      group.preservado,
+    ),
+  )}>`;
   w.block(open, '</group>', () => {
     w.line(`<expression>${cdata(group.expression)}</expression>`);
     const { header, footer } = group;
@@ -565,12 +579,17 @@ export function serializeJrxml(t: ReportTemplate): string {
     ['columnWidth', pf.columnWidth],
     ['columnSpacing', pf.columnSpacing === 0 ? undefined : pf.columnSpacing],
     ['printOrder', pf.printOrder === 'Horizontal' ? 'Horizontal' : undefined],
-    // Derivado: com banda noData declarada, o engine só a imprime com este modo.
-    ['whenNoDataType', t.bands.noData ? 'NoDataSection' : undefined],
+    // Ausente e com banda noData declarada, o engine só a imprime com este modo.
+    ['whenNoDataType', pf.whenNoDataType ?? (t.bands.noData ? 'NoDataSection' : undefined)],
     ['leftMargin', pf.leftMargin],
     ['rightMargin', pf.rightMargin],
     ['topMargin', pf.topMargin],
     ['bottomMargin', pf.bottomMargin],
+    ['ignorePagination', pf.ignorePagination],
+    ['titleNewPage', pf.titleNewPage],
+    ['summaryNewPage', pf.summaryNewPage],
+    ['summaryWithPageHeaderAndFooter', pf.summaryWithPageHeaderAndFooter],
+    ['floatColumnFooter', pf.floatColumnFooter],
       ],
       t.preservado,
     ),

@@ -12,6 +12,7 @@ import type {
   Element,
   EvaluationTime,
   FieldDecl,
+  Group,
   PageFormat,
   PositionType,
   Preservado,
@@ -363,6 +364,11 @@ export function atualizarPagina(patch: Partial<PageFormat>) {
     if (pageFormat.dpi === undefined || !(pageFormat.dpi > 0)) {
       delete pageFormat.dpi;
     }
+    // REP-14: opções desligadas não vão ao XML.
+    for (const chave of ['titleNewPage', 'summaryNewPage', 'summaryWithPageHeaderAndFooter', 'floatColumnFooter', 'ignorePagination'] as const) {
+      if (!pageFormat[chave]) delete pageFormat[chave];
+    }
+    if (pageFormat.whenNoDataType === undefined) delete pageFormat.whenNoDataType;
     return { ...template, pageFormat };
   };
 }
@@ -468,13 +474,20 @@ export function removerGrupo(nome: string) {
     comGrupos(template, (grupos) => grupos.filter((g) => g.name !== nome));
 }
 
-export function atualizarGrupo(nome: string, patch: Partial<Pick<ReportTemplate['bands']['groups'][number], 'expression' | 'startNewPage'>>) {
+/** Opções do grupo editáveis (REP-14); o valor padrão do engine (false, `Normal`, 0) remove o atributo. */
+export type OpcoesDoGrupo = Partial<Omit<Group, 'name' | 'header' | 'footer' | 'preservado'>>;
+
+export function atualizarGrupo(nome: string, patch: OpcoesDoGrupo) {
   return (template: ReportTemplate): ReportTemplate =>
     comGrupos(template, (grupos) =>
       grupos.map((g) => {
         if (g.name !== nome) return g;
-        const novo = { ...g, ...patch };
-        if (novo.startNewPage === undefined) delete novo.startNewPage;
+        const novo: Group = { ...g, ...patch };
+        for (const chave of ['startNewPage', 'startNewColumn', 'resetPageNumber', 'reprintHeaderOnEachPage', 'keepTogether'] as const) {
+          if (!novo[chave]) delete novo[chave];
+        }
+        if (!novo.minHeightToStartNewPage) delete novo.minHeightToStartNewPage;
+        if (novo.footerPosition === undefined || novo.footerPosition === 'Normal') delete novo.footerPosition;
         return novo;
       }),
     );
