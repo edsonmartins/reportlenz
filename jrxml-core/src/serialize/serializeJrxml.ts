@@ -304,6 +304,8 @@ function writeTextField(w: Writer, el: TextField): void {
     ['pattern', el.pattern],
     ['blankWhenNull', el.blankWhenNull],
     ['textAdjust', el.textAdjust],
+    ['evaluationTime', el.evaluationTime],
+    ['evaluationGroup', el.evaluationGroup],
   ])}>`;
   w.block(open, '</element>', () => {
     w.line(`<expression>${cdata(el.expression)}</expression>`);
@@ -315,6 +317,8 @@ function writeImage(w: Writer, el: ImageElement): void {
   const open = `<element${elementOpenAttrs(el, 'image', [
     ['scaleImage', el.scaleImage],
     ['onErrorType', el.onErrorType],
+    ['evaluationTime', el.evaluationTime],
+    ['evaluationGroup', el.evaluationGroup],
   ])}>`;
   w.block(open, '</element>', () => {
     w.line(`<expression>${cdata(el.expression)}</expression>`);

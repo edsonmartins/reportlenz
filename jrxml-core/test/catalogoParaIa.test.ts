@@ -110,19 +110,19 @@ describe('catálogo do modelo para a IA', () => {
     const detalhe = adulterado.bands.detail[0]!;
     detalhe.elements.push(
       { kind: 'chart', bounds: { x: 0, y: 0, width: 1, height: 1 } } as never,
-      { kind: 'textField', bounds: { x: 0, y: 0, width: 1, height: 1 }, expression: '$F{x}', evaluationTime: 'Report' } as never,
+      { kind: 'textField', bounds: { x: 0, y: 0, width: 1, height: 1 }, expression: '$F{x}', hyperlinkType: 'Reference' } as never,
       { kind: 'textField', bounds: { x: 0, y: 0, width: 1, height: 1 }, expression: '$F{x}', textAdjust: 'Encolher' } as never,
     );
     const erros = conferirTemplate('fatura', adulterado);
     expect(erros.some((e) => e.includes('kind "chart"'))).toBe(true);
-    expect(erros.some((e) => e.includes('evaluationTime'))).toBe(true);
+    expect(erros.some((e) => e.includes('hyperlinkType'))).toBe(true);
     expect(erros.some((e) => e.includes('"Encolher"'))).toBe(true);
   });
 
   it('propriedadeDoElemento acha própria e da base, e recusa o que não existe', () => {
     expect(propriedadeDoElemento('textField', 'expression')?.tipo).toBe('expressao');
     expect(propriedadeDoElemento('textField', 'bounds')?.tipo).toBe('objeto');
-    expect(propriedadeDoElemento('textField', 'evaluationTime')).toBeUndefined();
+    expect(propriedadeDoElemento('textField', 'hyperlinkType')).toBeUndefined();
     expect(propriedadeDoElemento('chart', 'bounds')).toBeUndefined();
     expect(eKindDoCatalogo('table')).toBe(true);
     expect(eKindDoCatalogo('toString')).toBe(false);

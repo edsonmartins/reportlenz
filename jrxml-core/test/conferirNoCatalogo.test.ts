@@ -20,12 +20,12 @@ describe('conferir no catálogo', () => {
     const motivos = conferirElemento({
       kind: 'textField',
       bounds: { x: 0, y: 0, width: 10 },
-      evaluationTime: 'Report',
+      hyperlinkType: 'Reference',
       textAdjust: 'Encolher',
       blankWhenNull: 'sim',
       style: { forecolor: 'vermelho', negrito: true },
     });
-    expect(motivos.join('\n')).toMatch(/evaluationTime: textField não tem essa propriedade/);
+    expect(motivos.join('\n')).toMatch(/hyperlinkType: textField não tem essa propriedade/);
     expect(motivos.join('\n')).toMatch(/"Encolher" não é um valor aceito/);
     expect(motivos.join('\n')).toMatch(/blankWhenNull: esperado true ou false/);
     expect(motivos.join('\n')).toMatch(/forecolor: cor no formato #RRGGBB/);

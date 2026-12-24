@@ -20,7 +20,7 @@
 import type { ParseError, ValidationResult } from '../errors.js';
 import type { Band } from '../model/bands.js';
 import type { FieldDecl } from '../model/contract.js';
-import type { ColunaDeTabela, Element, TableCell } from '../model/elements.js';
+import type { Avaliacao, ColunaDeTabela, Element, TableCell } from '../model/elements.js';
 import type { NoXml, Preservado } from '../model/primitives.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { colecaoDoDatasource, datasourceCampo } from '../model/datasource.js';
@@ -60,6 +60,8 @@ interface Scope {
   fields: ReadonlySet<string>;
   parameters: ReadonlySet<string>;
   variables: ReadonlySet<string>;
+  /** Grupos que um `evaluationGroup` pode citar (REP-11): os do relatório no mestre; nenhum na tabela. */
+  grupos: ReadonlySet<string>;
 }
 
 const REF_RE = /\$([FPV])\{([^}]+)\}/g;
@@ -106,6 +108,22 @@ function checkGuardados(ctx: Ctx, p: Preservado | undefined, scope: Scope, path:
   p?.filhos?.forEach(visitar);
 }
 
+/**
+ * `evaluationTime="Group"` exige `evaluationGroup` de um grupo do escopo, e `evaluationGroup` só vale
+ * com `Group` (REP-11). A Library recusa os dois casos só no compile; aqui o designer acusa antes.
+ */
+function checkAvaliacao(ctx: Ctx, el: Avaliacao, scope: Scope, path: string): void {
+  if (el.evaluationTime === 'Group') {
+    if (el.evaluationGroup === undefined) {
+      report(ctx, 'INVALID_ATTRIBUTE', 'evaluationTime Group exige evaluationGroup (o grupo cujo fim dispara a avaliação)', path);
+    } else if (!scope.grupos.has(el.evaluationGroup)) {
+      report(ctx, 'INVALID_ATTRIBUTE', `evaluationGroup referencia grupo inexistente neste escopo: "${el.evaluationGroup}"`, path);
+    }
+  } else if (el.evaluationGroup !== undefined) {
+    report(ctx, 'INVALID_ATTRIBUTE', 'evaluationGroup só vale com evaluationTime Group', path);
+  }
+}
+
 function checkStyleRef(ctx: Ctx, styleRef: string | undefined, path: string): void {
   if (styleRef !== undefined && !ctx.styleNames.has(styleRef)) {
     report(ctx, 'INVALID_ATTRIBUTE', `referência a estilo inexistente: "${styleRef}"`, path);
@@ -132,9 +150,13 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
       return;
     case 'textField':
       checkExpr(ctx, el.expression, scope, path);
+      checkAvaliacao(ctx, el, scope, path);
       el.conditionalStyles?.forEach((cs, i) => checkExpr(ctx, cs.conditionExpression, scope, `${path}/conditionalStyles[${i}]`));
       return;
     case 'image':
+      checkExpr(ctx, el.expression, scope, path);
+      checkAvaliacao(ctx, el, scope, path);
+      return;
     case 'barcode':
       checkExpr(ctx, el.expression, scope, path);
       return;
@@ -172,6 +194,7 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
         fields: new Set((decl?.type === 'collection' ? decl.itemFields ?? [] : []).map((f) => f.name)),
         parameters: BUILTIN_PARAMETERS,
         variables: BUILTIN_VARIABLES,
+        grupos: new Set(),
       };
       checkColunas(ctx, el.columns, itemScope, path);
       return;
@@ -249,6 +272,7 @@ export function validateContract(t: ReportTemplate): ValidationResult {
         ...BUILTIN_VARIABLES,
         ...t.bands.groups.map((g) => `${g.name}_COUNT`),
       ]),
+      grupos: groupNames,
     },
   };
 

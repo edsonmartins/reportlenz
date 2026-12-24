@@ -14,7 +14,7 @@ import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import type { ErrorCode, ParseError, Result } from '../errors.js';
 import type { Band, BandSet, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl, ParamDecl, VariableCalculation, VariableDecl, VariableResetType } from '../model/contract.js';
-import type { BarcodeType, ColunaDeTabela, Element, StaticText, SubreportParameter, TableCell, TextField, TextPosition } from '../model/elements.js';
+import type { Avaliacao, BarcodeType, ColunaDeTabela, Element, StaticText, SubreportParameter, TableCell, TextField, TextPosition } from '../model/elements.js';
 import { BARCODES_LINEARES } from '../model/elements.js';
 import type { Bounds, NoXml, PageFormat, Pen, Preservado } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
@@ -466,17 +466,28 @@ function parseElementBase(ctx: Ctx, node: XmlNode, path: string) {
   };
 }
 
+const EVALUATION_TIMES = ['Now', 'Report', 'Page', 'Column', 'Group', 'Band', 'Auto', 'Master'] as const;
+const ATRIBUTOS_DE_AVALIACAO = ['evaluationTime', 'evaluationGroup'] as const;
+
+/** `evaluationTime` e `evaluationGroup` de textField e image (REP-11). */
+function parseAvaliacao(ctx: Ctx, node: XmlNode, path: string): Avaliacao {
+  return {
+    ...opt('evaluationTime', oneOf(ctx, attr(node, 'evaluationTime'), EVALUATION_TIMES, 'evaluationTime', path)),
+    ...opt('evaluationGroup', attr(node, 'evaluationGroup')),
+  };
+}
+
 /** Atributos que `parseElementBase` lê, comuns a todo `<element>`. */
 const ATRIBUTOS_DA_BASE = ['kind', 'key', 'x', 'y', 'width', 'height', 'style', ...ATRIBUTOS_DE_ESTILO] as const;
 
 /** O que cada kind lê além da base (e do `<printWhenExpression>`); o resto é guardado (REP-10). */
 const CONHECIDOS_POR_KIND: Record<string, { atributos: readonly string[]; filhos: readonly string[] }> = {
   staticText: { atributos: [], filhos: ['text'] },
-  textField: { atributos: ['pattern', 'blankWhenNull', 'textAdjust'], filhos: ['expression'] },
+  textField: { atributos: ['pattern', 'blankWhenNull', 'textAdjust', ...ATRIBUTOS_DE_AVALIACAO], filhos: ['expression'] },
   line: { atributos: ['direction'], filhos: ['pen'] },
   rectangle: { atributos: ['radius'], filhos: ['pen'] },
   ellipse: { atributos: [], filhos: ['pen'] },
-  image: { atributos: ['scaleImage', 'onErrorType'], filhos: ['expression'] },
+  image: { atributos: ['scaleImage', 'onErrorType', ...ATRIBUTOS_DE_AVALIACAO], filhos: ['expression'] },
   frame: { atributos: [], filhos: ['element'] },
   component: { atributos: [], filhos: ['component'] },
   subreport: { atributos: [], filhos: ['expression', 'dataSourceExpression', 'parameter', 'returnValue'] },
@@ -513,6 +524,7 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
         ...opt('pattern', attr(node, 'pattern')),
         ...opt('blankWhenNull', boolAttr(node, 'blankWhenNull')),
         ...opt('textAdjust', oneOf(ctx, attr(node, 'textAdjust'), ['CutText', 'StretchHeight', 'ScaleFont'] as const, 'textAdjust', path)),
+        ...parseAvaliacao(ctx, node, path),
       };
       return tf;
     }
@@ -547,6 +559,7 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
         expression: expression ?? '',
         ...opt('scaleImage', oneOf(ctx, attr(node, 'scaleImage'), ['Clip', 'FillFrame', 'RetainShape', 'RealHeight', 'RealSize'] as const, 'scaleImage', path)),
         ...opt('onErrorType', oneOf(ctx, attr(node, 'onErrorType'), ['Error', 'Blank', 'Icon'] as const, 'onErrorType', path)),
+        ...parseAvaliacao(ctx, node, path),
       };
     }
     case 'frame':

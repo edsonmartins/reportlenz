@@ -10,6 +10,7 @@ import type {
   ConditionalStyle,
   DataContract,
   Element,
+  EvaluationTime,
   FieldDecl,
   PageFormat,
   Preservado,
@@ -805,4 +806,22 @@ export function aplicarZOrder(
   });
 
   return { template: novoTemplate, selecao: novaSelecao };
+}
+
+/**
+ * Momento de avaliação de textField ou image (REP-11). Fora de `Group` o `evaluationGroup` sai; em
+ * `Group` sem grupo informado, vale o grupo atual do elemento ou o primeiro do relatório.
+ */
+export function definirAvaliacao(caminho: CaminhoDeElemento, evaluationTime: EvaluationTime | undefined, evaluationGroup?: string) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) => {
+      if (el.kind !== 'textField' && el.kind !== 'image') return el;
+      const copia = { ...el };
+      delete copia.evaluationTime;
+      delete copia.evaluationGroup;
+      if (evaluationTime === undefined || evaluationTime === 'Now') return copia;
+      if (evaluationTime !== 'Group') return { ...copia, evaluationTime };
+      const grupo = evaluationGroup ?? el.evaluationGroup ?? template.bands.groups[0]?.name;
+      return grupo === undefined ? { ...copia, evaluationTime } : { ...copia, evaluationTime, evaluationGroup: grupo };
+    });
 }
