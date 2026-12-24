@@ -8,8 +8,9 @@
  * As expressões nascem com amostras literais VÁLIDAS — troque por `$F{...}`
  * no expression editor.
  */
-import type { Element } from '@archbase/reportlenz-jrxml-core';
+import type { Element, FieldDecl, TableElement } from '@archbase/reportlenz-jrxml-core';
 import { mmParaPt } from '../canvas/geometria';
+import { colunaDoCampo } from '../store/mutacoes';
 
 export interface PresetDeElemento {
   grupo: 'básicos' | 'barcode';
@@ -39,6 +40,17 @@ export const PRESETS_DE_ELEMENTO: PresetDeElemento[] = [
     grupo: 'básicos',
     rotulo: 'Retângulo',
     criar: () => ({ kind: 'rectangle', bounds: { x: 5, y: 5, width: 120, height: 40 }, pen: { lineWidth: 0.5 } }),
+  },
+  {
+    grupo: 'básicos',
+    rotulo: 'Elipse',
+    // REP-16: já existia no modelo, no canvas e no painel; faltava a paleta.
+    criar: () => ({ kind: 'ellipse', bounds: { x: 5, y: 5, width: 40, height: 40 }, pen: { lineWidth: 0.5 } }),
+  },
+  {
+    grupo: 'básicos',
+    rotulo: 'Frame (contêiner)',
+    criar: () => ({ kind: 'frame', bounds: { x: 5, y: 5, width: 200, height: 60 }, elements: [] }),
   },
   {
     grupo: 'básicos',
@@ -111,3 +123,13 @@ export const PRESETS_DE_ELEMENTO: PresetDeElemento[] = [
     }),
   },
 ];
+
+/**
+ * Tabela para um campo-coleção do contrato (REP-16): uma coluna por campo do item, com cabeçalho e
+ * `$F{...}` no detail. A paleta só a oferece para coleções com campos de item declarados.
+ */
+export function tabelaDaColecao(colecao: FieldDecl): TableElement {
+  const columns = (colecao.itemFields ?? []).map(colunaDoCampo);
+  const largura = columns.reduce((soma, c) => soma + c.width, 0);
+  return { kind: 'table', bounds: { x: 0, y: 5, width: largura, height: 30 }, datasetField: colecao.name, columns };
+}

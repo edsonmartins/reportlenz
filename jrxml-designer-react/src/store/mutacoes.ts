@@ -680,32 +680,34 @@ function normalizarLarguras(colunas: ColunaDeTabela[]): ColunaDeTabela[] {
 }
 
 /** 2.4: nova coluna LIGADA a um campo do item da coleção (header + $F{campo}). */
+/** Coluna de tabela para um campo do item: cabeçalho em negrito com o nome e o $F no detail. */
+export function colunaDoCampo(campo: FieldDecl): TableColumn {
+  const pattern = campo.type === 'decimal' ? '#,##0.00' : campo.type === 'date' ? 'dd/MM/yyyy' : undefined;
+  return {
+    width: LARGURA_NOVA_COLUNA,
+    header: {
+      height: ALTURA_HEADER,
+      elements: [
+        { kind: 'staticText', bounds: { x: 0, y: 0, width: LARGURA_NOVA_COLUNA, height: ALTURA_HEADER }, style: { bold: true }, text: campo.name },
+      ],
+    },
+    detail: {
+      height: ALTURA_DETAIL,
+      elements: [
+        {
+          kind: 'textField',
+          bounds: { x: 0, y: 0, width: LARGURA_NOVA_COLUNA, height: ALTURA_DETAIL },
+          expression: `$F{${campo.name}}`,
+          ...(pattern ? { pattern } : {}),
+        },
+      ],
+    },
+  };
+}
+
 export function adicionarColunaDeTabela(caminho: CaminhoDeElemento, campo: FieldDecl) {
   return (template: ReportTemplate): ReportTemplate =>
-    comTabela(template, caminho, (tabela) => {
-      const pattern = campo.type === 'decimal' ? '#,##0.00' : campo.type === 'date' ? 'dd/MM/yyyy' : undefined;
-      const nova: TableColumn = {
-        width: LARGURA_NOVA_COLUNA,
-        header: {
-          height: ALTURA_HEADER,
-          elements: [
-            { kind: 'staticText', bounds: { x: 0, y: 0, width: LARGURA_NOVA_COLUNA, height: ALTURA_HEADER }, style: { bold: true }, text: campo.name },
-          ],
-        },
-        detail: {
-          height: ALTURA_DETAIL,
-          elements: [
-            {
-              kind: 'textField',
-              bounds: { x: 0, y: 0, width: LARGURA_NOVA_COLUNA, height: ALTURA_DETAIL },
-              expression: `$F{${campo.name}}`,
-              ...(pattern ? { pattern } : {}),
-            },
-          ],
-        },
-      };
-      return { ...tabela, columns: [...tabela.columns, nova] };
-    });
+    comTabela(template, caminho, (tabela) => ({ ...tabela, columns: [...tabela.columns, colunaDoCampo(campo)] }));
 }
 
 /** 2.2: remove a coluna/grupo raiz no índice. */

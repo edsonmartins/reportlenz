@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { PainelDoCopiloto } from '../copiloto/PainelDoCopiloto';
 import { Canvas } from '../canvas/Canvas';
 import { BIBLIOTECA_DE_BLOCOS } from '../blocos/biblioteca';
-import { PRESETS_DE_ELEMENTO } from '../palette/inserir';
+import { PRESETS_DE_ELEMENTO, tabelaDaColecao } from '../palette/inserir';
 import { ReportChecker } from '../checker/ReportChecker';
 import { DataContractPanel } from '../contrato/DataContractPanel';
 import { Galeria } from '../galeria/Galeria';
@@ -93,6 +93,8 @@ function BarraDoCanvas() {
   const podeRefazer = useDocumentoStore((s) => s.futuro.length > 0);
   const desfazer = useDocumentoStore((s) => s.desfazer);
   const refazer = useDocumentoStore((s) => s.refazer);
+  const campos = useDocumentoStore((s) => s.template?.dataContract.fields);
+  const colecoes = (campos ?? []).filter((f) => f.type === 'collection');
 
   return (
     <Group gap="xs" px="md" py={6} style={{ borderBottom: '1px solid var(--mantine-color-gray-3)' }}>
@@ -146,6 +148,21 @@ function BarraDoCanvas() {
               {p.rotulo}
             </Menu.Item>
           ))}
+          {/* REP-16: a tabela pede o campo-coleção do contrato. */}
+          <Menu.Label>Tabela (campo-coleção do contrato)</Menu.Label>
+          {colecoes.length === 0 ? (
+            <Menu.Item disabled>Declare um campo collection no contrato</Menu.Item>
+          ) : (
+            colecoes.map((c) => (
+              <Menu.Item
+                key={c.name}
+                disabled={!c.itemFields?.length}
+                onClick={() => instancia.documento.getState().inserirElemento(tabelaDaColecao(c))}
+              >
+                {c.itemFields?.length ? `Tabela de $F{${c.name}}` : `Tabela de $F{${c.name}} (sem campos de item)`}
+              </Menu.Item>
+            ))
+          )}
           <Menu.Label>Código de barras (perfis pt-BR)</Menu.Label>
           {PRESETS_DE_ELEMENTO.filter((p) => p.grupo === 'barcode').map((p) => (
             <Menu.Item key={p.rotulo} onClick={() => instancia.documento.getState().inserirElemento(p.criar())}>
