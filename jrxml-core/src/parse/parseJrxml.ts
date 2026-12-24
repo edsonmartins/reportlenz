@@ -17,6 +17,11 @@ import type { DataContract, FieldDecl, ParamDecl, VariableCalculation, VariableD
 import type {
   Avaliacao,
   BarcodeType,
+  CelulaDaCrosstab,
+  ConteudoDaCrosstab,
+  CrosstabElement,
+  GrupoDaCrosstab,
+  MedidaDaCrosstab,
   ChartElement,
   CorDeSerie,
   SerieDeGrafico,
@@ -33,7 +38,7 @@ import type {
   TextoRico,
   TextPosition,
 } from '../model/elements.js';
-import { BARCODES, BARCODES_LINEARES, GRAFICOS } from '../model/elements.js';
+import { BARCODES, BARCODES_LINEARES, CALCULOS_DA_MEDIDA, CLASSES_DA_CROSSTAB, GRAFICOS, KINDS_NA_CELULA_DA_CROSSTAB } from '../model/elements.js';
 import type { Bounds, NoXml, PageFormat, Pen, Preservado, WhenNoDataType } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
 import type { ConditionalStyle, Style, StyleProps } from '../model/styles.js';
@@ -58,6 +63,10 @@ const ARRAY_TAGS = new Set([
   'column',
   'series',
   'seriesColor',
+  'rowGroup',
+  'columnGroup',
+  'measure',
+  'cell',
 ]);
 
 const xmlParser = new XMLParser({
@@ -610,6 +619,7 @@ const CONHECIDOS_POR_KIND: Record<string, { atributos: readonly string[]; filhos
   component: { atributos: [], filhos: ['component'] },
   subreport: { atributos: [], filhos: ['expression', 'dataSourceExpression', 'parameter', 'returnValue'] },
   chart: { atributos: ['chartType', 'showLegend', ...ATRIBUTOS_DE_AVALIACAO], filhos: ['titleExpression', 'subtitleExpression', 'dataset', 'plot'] },
+  crosstab: { atributos: [], filhos: ['dataset', 'headerCell', 'rowGroup', 'columnGroup', 'measure', 'cell'] },
 };
 
 function parseElement(ctx: Ctx, node: XmlNode, path: string): Element | undefined {
@@ -702,6 +712,8 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
       return parseSubreport(ctx, node, path);
     case 'chart':
       return parseGrafico(ctx, node, path);
+    case 'crosstab':
+      return parseCrosstab(ctx, node, path);
     case undefined:
       err(ctx, 'INVALID_ATTRIBUTE', 'elemento sem atributo "kind"', path);
       return undefined;
@@ -786,7 +798,7 @@ function parseTable(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): 
  * campo-coleção do contrato (`$F{...}`), e os campos do `<dataset>` referenciado viram `itemFields`
  * desse campo. Devolve o nome do campo, ou `undefined` (com erro) quando não há como ligar.
  */
-function lerCampoDaColecao(ctx: Ctx, component: XmlNode, componentPath: string, rotulo: 'tabela' | 'lista' | 'gráfico'): string | undefined {
+function lerCampoDaColecao(ctx: Ctx, component: XmlNode, componentPath: string, rotulo: 'tabela' | 'lista' | 'gráfico' | 'tabela cruzada'): string | undefined {
   const datasetRun = child(component, 'datasetRun');
   if (!datasetRun) {
     err(ctx, 'INVALID_ATTRIBUTE', `${rotulo} sem <datasetRun>`, componentPath);
@@ -929,6 +941,104 @@ function parseGrafico(ctx: Ctx, node: XmlNode, path: string): Element | undefine
     ...opt('preservadoDoPlot', plot ? preservar(plot, ['orientation', 'showLabels'], ['seriesColor']) : undefined),
   };
   return grafico;
+}
+
+/**
+ * Tabela cruzada (ADR-033, REP-20). Com `<datasetRun>` no `<dataset>`, os dados vêm de um campo-coleção
+ * (Push, como a lista); sem ele, das linhas do relatório.
+ */
+function parseCrosstab(ctx: Ctx, node: XmlNode, path: string): Element | undefined {
+  const dataset = children(node, 'dataset')[0];
+  const datasetPath = `${path}/dataset`;
+  let datasetField: string | undefined;
+  if (dataset && child(dataset, 'datasetRun')) {
+    datasetField = lerCampoDaColecao(ctx, dataset, datasetPath, 'tabela cruzada');
+    if (datasetField === undefined) return undefined;
+  }
+  const headerCell = child(node, 'headerCell');
+  const crosstab: CrosstabElement = {
+    kind: 'crosstab',
+    ...parseElementBase(ctx, node, path),
+    ...opt('datasetField', datasetField),
+    ...opt('headerCell', headerCell ? parseConteudoDaCrosstab(ctx, headerCell, `${path}/headerCell`) : undefined),
+    rowGroups: children(node, 'rowGroup').map((g, i) => parseGrupoDaCrosstab(ctx, g, `${path}/rowGroup[${i}]`, 'width')),
+    columnGroups: children(node, 'columnGroup').map((g, i) => parseGrupoDaCrosstab(ctx, g, `${path}/columnGroup[${i}]`, 'height')),
+    measures: children(node, 'measure').map((m, i) => parseMedidaDaCrosstab(ctx, m, `${path}/measure[${i}]`)),
+    cells: children(node, 'cell').map((c, i) => parseCelulaDaCrosstab(ctx, c, `${path}/cell[${i}]`)),
+    ...opt('preservadoDoDataset', dataset ? preservar(dataset, [], ['datasetRun']) : undefined),
+  };
+  return crosstab;
+}
+
+/** Elementos de uma célula, só com os kinds do subconjunto (ADR-033 §2). */
+function parseConteudoDaCrosstab(ctx: Ctx, node: XmlNode, path: string): ConteudoDaCrosstab {
+  const elements = parseElements(ctx, node, path);
+  elements.forEach((el, i) => {
+    if (!KINDS_NA_CELULA_DA_CROSSTAB.includes(el.kind)) {
+      err(ctx, 'UNSUPPORTED_ELEMENT', `${el.kind} não é suportado dentro de célula de tabela cruzada (use ${KINDS_NA_CELULA_DA_CROSSTAB.join(', ')})`, `${path}/elements[${i}]`);
+    }
+  });
+  return { elements, ...opt('preservado', preservar(node, [], ['element'])) };
+}
+
+function classeDaCrosstab(ctx: Ctx, classe: string | undefined, path: string): string {
+  if (classe === undefined) {
+    err(ctx, 'INVALID_ATTRIBUTE', 'tabela cruzada exige o atributo class', path);
+    return 'java.lang.String';
+  }
+  if (!CLASSES_DA_CROSSTAB.includes(classe)) {
+    err(ctx, 'UNSUPPORTED_ELEMENT', `classe fora do subconjunto da tabela cruzada: "${classe}"`, path);
+  }
+  return classe;
+}
+
+function parseGrupoDaCrosstab(ctx: Ctx, node: XmlNode, path: string, medida: 'width' | 'height'): GrupoDaCrosstab {
+  const name = attr(node, 'name') ?? '';
+  if (!name) err(ctx, 'INVALID_ATTRIBUTE', 'grupo de tabela cruzada sem name', path);
+  const bucket = child(node, 'bucket');
+  const bucketPath = `${path}/bucket`;
+  const bucketExpression = bucket ? text(child(bucket, 'expression')) : undefined;
+  if (bucketExpression === undefined) err(ctx, 'INVALID_ATTRIBUTE', 'grupo de tabela cruzada sem <bucket><expression>', bucketPath);
+  const header = child(node, 'header');
+  const totalHeader = child(node, 'totalHeader');
+  return {
+    name,
+    bucketExpression: bucketExpression ?? '',
+    bucketClass: classeDaCrosstab(ctx, bucket ? attr(bucket, 'class') : undefined, bucketPath),
+    ...opt('order', bucket ? oneOf(ctx, attr(bucket, 'order'), ['Ascending', 'Descending'] as const, 'order', bucketPath) : undefined),
+    ...opt('totalPosition', oneOf(ctx, attr(node, 'totalPosition'), ['Start', 'End', 'None'] as const, 'totalPosition', path)),
+    size: numAttr(ctx, node, medida, path) ?? 0,
+    ...opt('header', header ? parseConteudoDaCrosstab(ctx, header, `${path}/header`) : undefined),
+    ...opt('totalHeader', totalHeader ? parseConteudoDaCrosstab(ctx, totalHeader, `${path}/totalHeader`) : undefined),
+    ...opt('preservado', preservar(node, ['name', 'totalPosition', medida], ['bucket', 'header', 'totalHeader'])),
+    ...opt('preservadoDoBucket', bucket ? preservar(bucket, ['order', 'class'], ['expression']) : undefined),
+  };
+}
+
+function parseMedidaDaCrosstab(ctx: Ctx, node: XmlNode, path: string): MedidaDaCrosstab {
+  const name = attr(node, 'name') ?? '';
+  if (!name) err(ctx, 'INVALID_ATTRIBUTE', 'medida de tabela cruzada sem name', path);
+  const valueExpression = text(child(node, 'expression'));
+  if (valueExpression === undefined) err(ctx, 'INVALID_ATTRIBUTE', 'medida de tabela cruzada sem <expression>', path);
+  return {
+    name,
+    ...opt('calculation', oneOf(ctx, attr(node, 'calculation'), CALCULOS_DA_MEDIDA, 'calculation', path)),
+    valueExpression: valueExpression ?? '',
+    valueClass: classeDaCrosstab(ctx, attr(node, 'class'), path),
+    ...opt('preservado', preservar(node, ['name', 'calculation', 'class'], ['expression'])),
+  };
+}
+
+function parseCelulaDaCrosstab(ctx: Ctx, node: XmlNode, path: string): CelulaDaCrosstab {
+  const contents = child(node, 'contents');
+  return {
+    ...opt('width', numAttr(ctx, node, 'width', path)),
+    ...opt('height', numAttr(ctx, node, 'height', path)),
+    ...opt('rowTotalGroup', attr(node, 'rowTotalGroup')),
+    ...opt('columnTotalGroup', attr(node, 'columnTotalGroup')),
+    contents: contents ? parseConteudoDaCrosstab(ctx, contents, `${path}/contents`) : { elements: [] },
+    ...opt('preservado', preservar(node, ['width', 'height', 'rowTotalGroup', 'columnTotalGroup'], ['contents'])),
+  };
 }
 
 /** Colunas de tabela: `single` ou `group` (merge de cabeçalho), recursivo. */

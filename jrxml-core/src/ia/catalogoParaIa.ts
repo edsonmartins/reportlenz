@@ -23,6 +23,10 @@ import type {
   ChartElement,
   CorDeSerie,
   SerieDeGrafico,
+  CelulaDaCrosstab,
+  ConteudoDaCrosstab,
+  GrupoDaCrosstab,
+  MedidaDaCrosstab,
   Element,
   ElementBase,
   ElementKind,
@@ -66,6 +70,10 @@ export type NomeDeObjeto =
   | 'tabStop'
   | 'chartSeries'
   | 'seriesColor'
+  | 'crosstabGroup'
+  | 'crosstabMeasure'
+  | 'crosstabCell'
+  | 'crosstabContents'
   | 'tableColumn'
   | 'tableCell'
   | 'band'
@@ -97,7 +105,7 @@ export type DescricaoDePropriedade = TipoDePropriedade & {
  * Chaves fora do alcance da IA: o que o JRXML trouxe e o modelo não conhece (REP-10) não é
  * editável, nem pelo usuário nem pelo copiloto, e por isso não entra no catálogo.
  */
-type ForaDoCatalogo = 'preservado' | 'preservadoDoComponente' | 'preservadoDoConteudo' | 'preservadoDoDataset' | 'preservadoDoPlot';
+type ForaDoCatalogo = 'preservado' | 'preservadoDoComponente' | 'preservadoDoConteudo' | 'preservadoDoDataset' | 'preservadoDoPlot' | 'preservadoDoBucket';
 
 /** Descritor exaustivo de uma interface: toda chave (inclusive opcional) descrita, fora as de `ForaDoCatalogo`. */
 export type Descritor<T> = { [P in Exclude<keyof T, ForaDoCatalogo>]-?: DescricaoDePropriedade };
@@ -251,11 +259,41 @@ const TAB_STOP: Descritor<TabStop> = {
 };
 
 const CHART_SERIES: Descritor<SerieDeGrafico> = {
-  seriesExpression: { tipo: 'expressao', descricao: 'nome da série (ex.: "Vendas"); obrigatória nos de categoria, não vale na pizza' },
-  categoryExpression: { tipo: 'expressao', descricao: 'categoria do eixo (ex.: $F{categoria}); obrigatória nos de categoria, não vale na pizza' },
-  keyExpression: { tipo: 'expressao', descricao: 'fatia da pizza (ex.: $F{categoria}); obrigatória na pizza, não vale nos demais' },
+  seriesExpression: { tipo: 'expressao', descricao: 'nome da série (ex.: "Vendas"); não na pizza' },
+  categoryExpression: { tipo: 'expressao', descricao: 'categoria do eixo; não na pizza' },
+  keyExpression: { tipo: 'expressao', descricao: 'fatia; só na pizza' },
   valueExpression: { tipo: 'expressao', descricao: 'valor numérico (ex.: $F{total})', obrigatoria: true },
   labelExpression: { tipo: 'expressao', descricao: 'rótulo do item (opcional)' },
+};
+
+const CROSSTAB_CONTENTS: Descritor<ConteudoDaCrosstab> = {
+  elements: { tipo: 'lista', de: 'element', descricao: 'staticText, textField, line, rectangle ou frame', obrigatoria: true },
+};
+
+const CROSSTAB_GROUP: Descritor<GrupoDaCrosstab> = {
+  name: { tipo: 'texto', descricao: 'nome; vira $V{nome} nas células', obrigatoria: true },
+  bucketExpression: { tipo: 'expressao', descricao: 'valor do grupo (ex.: $F{categoria})', obrigatoria: true },
+  bucketClass: { tipo: 'texto', descricao: 'classe Java do valor (ex.: java.lang.String)', obrigatoria: true },
+  order: enumProp(enumDe<Valor<GrupoDaCrosstab['order']>>({ Ascending: true, Descending: true }), 'ordem (padrão Ascending)'),
+  totalPosition: enumProp(enumDe<Valor<GrupoDaCrosstab['totalPosition']>>({ Start: true, End: true, None: true }), 'total (padrão None)'),
+  size: { tipo: 'numero', minimo: 0, descricao: 'largura (linha) ou altura (coluna) do cabeçalho', obrigatoria: true },
+  header: { tipo: 'objeto', objeto: 'crosstabContents', descricao: 'cabeçalho' },
+  totalHeader: { tipo: 'objeto', objeto: 'crosstabContents', descricao: 'cabeçalho do total' },
+};
+
+const CROSSTAB_MEASURE: Descritor<MedidaDaCrosstab> = {
+  name: { tipo: 'texto', descricao: 'nome; vira $V{nome} nas células', obrigatoria: true },
+  calculation: enumProp(enumDe<Valor<MedidaDaCrosstab['calculation']>>({ Sum: true, Count: true, DistinctCount: true, Average: true, Lowest: true, Highest: true, First: true, Nothing: true }), 'cálculo'),
+  valueExpression: { tipo: 'expressao', descricao: 'valor (ex.: $F{total})', obrigatoria: true },
+  valueClass: { tipo: 'texto', descricao: 'classe Java do resultado (Count: java.lang.Long)', obrigatoria: true },
+};
+
+const CROSSTAB_CELL: Descritor<CelulaDaCrosstab> = {
+  width: { tipo: 'numero', minimo: 0, descricao: 'largura' },
+  height: { tipo: 'numero', minimo: 0, descricao: 'altura' },
+  rowTotalGroup: { tipo: 'texto', descricao: 'grupo de linha deste total' },
+  columnTotalGroup: { tipo: 'texto', descricao: 'grupo de coluna deste total' },
+  contents: { tipo: 'objeto', objeto: 'crosstabContents', descricao: 'conteúdo', obrigatoria: true },
 };
 
 const SERIES_COLOR: Descritor<CorDeSerie> = {
@@ -281,7 +319,7 @@ const PARAGRAPH: Descritor<Paragraph> = {
 const TEXTO_RICO: Descritor<TextoRico> = {
   markup: enumProp(
     enumDe<Markup>({ none: true, styled: true, html: true, rtf: true }),
-    'interpretação do texto: none (padrão) literal; styled aceita <style forecolor="..." isBold="true">; html aceita <b>, <i>, <u>, <br>, <font>; rtf',
+    'none (padrão) literal; styled: <style isBold="true">; html: <b>, <i>, <br>',
   ),
   paragraph: { tipo: 'objeto', objeto: 'paragraph', descricao: 'entrelinha, recuos e tabulações' },
 };
@@ -289,7 +327,7 @@ const TEXTO_RICO: Descritor<TextoRico> = {
 const LINK: Descritor<Link> = {
   linkType: enumProp(
     enumDe<HyperlinkType>({ None: true, Reference: true, LocalAnchor: true, LocalPage: true, RemoteAnchor: true, RemotePage: true }),
-    'hyperlink: Reference abre a URL; LocalAnchor vai a uma âncora deste relatório; LocalPage a uma página',
+    'Reference = URL; Local* = deste relatório; Remote* = outro documento',
   ),
   linkTarget: enumProp(enumDe<HyperlinkTarget>({ Self: true, Blank: true, Parent: true, Top: true }), 'onde abrir o link (Blank = nova janela)'),
   hyperlinkReferenceExpression: { tipo: 'expressao', descricao: 'URL do link (Reference) ou do documento remoto' },
@@ -403,7 +441,7 @@ const VARIABLE: Descritor<VariableDecl> = {
 const AVALIACAO: Descritor<Avaliacao> = {
   evaluationTime: enumProp(
     enumDe<EvaluationTime>({ Now: true, Report: true, Page: true, Column: true, Group: true, Band: true, Auto: true, Master: true }),
-    'quando avaliar: Now (padrão) na impressão; Report no fim do relatório (total de páginas); Group no fim do grupo de evaluationGroup',
+    'Now (padrão); Report no fim do relatório (total de páginas); Group no fim de evaluationGroup',
   ),
   evaluationGroup: { tipo: 'texto', descricao: 'nome do grupo; só com evaluationTime Group' },
 };
@@ -416,11 +454,11 @@ const BASE: Descritor<ElementBase> = {
   printWhenExpression: { tipo: 'expressao', descricao: 'imprime só quando verdadeira' },
   positionType: enumProp(
     enumDe<PositionType>({ FixRelativeToTop: true, Float: true, FixRelativeToBottom: true }),
-    'quando algo acima estica: FixRelativeToTop (padrão) fica; Float desce junto; FixRelativeToBottom mantém a distância do fim da banda',
+    'se algo acima estica: FixRelativeToTop (padrão) fica; Float desce junto',
   ),
   stretchType: enumProp(
     enumDe<StretchType>({ NoStretch: true, ContainerHeight: true, ContainerBottom: true, ElementGroupHeight: true, ElementGroupBottom: true }),
-    'esticar junto: NoStretch (padrão); ContainerHeight acompanha a altura da banda (molduras e linhas verticais)',
+    'NoStretch (padrão); ContainerHeight acompanha a banda (molduras)',
   ),
   removeLineWhenBlank: { tipo: 'booleano', descricao: 'some com a faixa do elemento quando ele sai em branco' },
   printRepeatedValues: { tipo: 'booleano', descricao: 'false: imprime o valor só quando muda (padrão true)' },
@@ -562,8 +600,23 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
       showLabels: { tipo: 'booleano', descricao: 'valor em cada fatia/barra; só pie, bar, stackedBar' },
     },
     regras: [
-      'Com datasetField, as séries usam os itemFields; sem ele, resumem as linhas: summary ou rodapé de grupo (resetType Group), ou title/pageHeader com evaluationTime Report.',
+      'Sem datasetField: summary, rodapé de grupo (resetType Group) ou title/pageHeader com evaluationTime Report.',
       'Na pizza, a série tem keyExpression e valueExpression; nos demais, seriesExpression, categoryExpression e valueExpression.',
+    ],
+  },
+  crosstab: {
+    descricao: 'tabela cruzada: grupos de linha × coluna com medidas e totais',
+    propriedades: {
+      datasetField: { tipo: 'texto', descricao: 'field collection dos dados; ausente = linhas do relatório' },
+      headerCell: { tipo: 'objeto', objeto: 'crosstabContents', descricao: 'canto superior esquerdo' },
+      rowGroups: { tipo: 'lista', de: 'crosstabGroup', descricao: '1 a 3', obrigatoria: true },
+      columnGroups: { tipo: 'lista', de: 'crosstabGroup', descricao: '1 a 3', obrigatoria: true },
+      measures: { tipo: 'lista', de: 'crosstabMeasure', descricao: 'ao menos uma', obrigatoria: true },
+      cells: { tipo: 'lista', de: 'crosstabCell', descricao: 'dados (sem *TotalGroup) e totais', obrigatoria: true },
+    },
+    regras: [
+      'Nas células e cabeçalhos $F não existe: use $V{grupo}, $V{medida}, $V{medida_grupo_ALL} e $V{medida_linha_coluna_ALL}.',
+      'Sem datasetField, só no summary ou no rodapé de grupo.',
     ],
   },
 };
@@ -586,6 +639,10 @@ const SEM_VERSAO: Omit<CatalogoParaIa, 'versao'> = {
     tabStop: TAB_STOP,
     chartSeries: CHART_SERIES,
     seriesColor: SERIES_COLOR,
+    crosstabGroup: CROSSTAB_GROUP,
+    crosstabMeasure: CROSSTAB_MEASURE,
+    crosstabCell: CROSSTAB_CELL,
+    crosstabContents: CROSSTAB_CONTENTS,
     tableColumn: TABLE_COLUMN,
     tableCell: TABLE_CELL,
     band: BAND,

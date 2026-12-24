@@ -57,6 +57,7 @@ mkdirSync(outDirStudio, { recursive: true });
 for (const [fixture, original, preservado] of [
   ['studio-preservado', 'studio_original', 'studio_preservado'],
   ['studio-graficos', 'studio_graficos_original', 'studio_graficos_preservado'],
+  ['studio-crosstab', 'studio_crosstab_original', 'studio_crosstab_preservado'],
 ]) {
   const studio = readFileSync(resolve(here, `../test/fixtures/${fixture}.jrxml`), 'utf8');
   const lido = parseJrxml(studio);

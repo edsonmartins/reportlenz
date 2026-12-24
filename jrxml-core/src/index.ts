@@ -15,7 +15,16 @@ export const JRXML_DIALECT_TARGET = '7.1.1' as const;
 
 // Modelo de domínio (RFC-001 §3) — tarefa phase-0/3.1.
 export * from './model/index.js';
-export { BARCODES, BARCODES_LINEARES, GRAFICOS, GRAFICOS_COM_ROTULOS } from './model/elements.js';
+export {
+  BARCODES,
+  BARCODES_LINEARES,
+  CALCULOS_DA_MEDIDA,
+  CLASSES_DA_CROSSTAB,
+  GRAFICOS,
+  GRAFICOS_COM_ROTULOS,
+  KINDS_NA_CELULA_DA_CROSSTAB,
+  MAXIMO_DE_GRUPOS_DA_CROSSTAB,
+} from './model/elements.js';
 
 // Erros estruturados (RFC-001 §4/§6).
 export type { ErrorCode, ParseError, Result, ValidationResult } from './errors.js';
@@ -28,7 +37,7 @@ export { serializeJrxml } from './serialize/serializeJrxml.js';
 
 // Validação dupla (RFC-001 §6) — tarefas phase-0/6.1-6.3.
 export { validateSchema } from './validate/validateSchema.js';
-export { validateContract, BUILTIN_PARAMETERS, BUILTIN_VARIABLES } from './validate/validateContract.js';
+export { validateContract, variaveisDaCrosstab, BUILTIN_PARAMETERS, BUILTIN_VARIABLES } from './validate/validateContract.js';
 
 // Extração de contrato (RFC-001 §4, alimenta a RFC-002) — tarefa phase-0/7.1.
 export { extractContract } from './extract/extractContract.js';

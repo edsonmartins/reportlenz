@@ -20,9 +20,9 @@
 import type { ParseError, ValidationResult } from '../errors.js';
 import type { Band } from '../model/bands.js';
 import type { FieldDecl } from '../model/contract.js';
-import type { Avaliacao, ChartElement, ColunaDeTabela, Element, Link, TableCell } from '../model/elements.js';
+import type { Avaliacao, ChartElement, ColunaDeTabela, ConteudoDaCrosstab, CrosstabElement, Element, Link, TableCell } from '../model/elements.js';
 import type { NoXml, Preservado } from '../model/primitives.js';
-import { eGrupoDeColunas, GRAFICOS_COM_ROTULOS } from '../model/elements.js';
+import { eGrupoDeColunas, GRAFICOS_COM_ROTULOS, MAXIMO_DE_GRUPOS_DA_CROSSTAB } from '../model/elements.js';
 import { colecaoDoDatasource, datasourceCampo } from '../model/datasource.js';
 import type { ReportTemplate } from '../model/report.js';
 import { lerReferenciaDeSubreport } from './referenciaDeSubreport.js';
@@ -263,7 +263,129 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
     case 'chart':
       checkGrafico(ctx, el, scope, path);
       return;
+    case 'crosstab':
+      checkCrosstab(ctx, el, scope, path);
+      return;
   }
+}
+
+/** Variáveis que valem dentro das células: grupos, medidas e os totais `_ALL` (ADR-033 §3). */
+export function variaveisDaCrosstab(el: Pick<CrosstabElement, 'rowGroups' | 'columnGroups' | 'measures'>): string[] {
+  const grupos = [...el.rowGroups, ...el.columnGroups].map((g) => g.name);
+  const nomes = [...grupos, ...el.measures.map((m) => m.name)];
+  for (const m of el.measures) {
+    for (const g of grupos) nomes.push(`${m.name}_${g}_ALL`);
+    for (const r of el.rowGroups) for (const c of el.columnGroups) nomes.push(`${m.name}_${r.name}_${c.name}_ALL`);
+  }
+  return nomes;
+}
+
+/**
+ * Tabela cruzada (ADR-033 §3). Bucket e medida leem os `$F` da origem; células e cabeçalhos, só as
+ * variáveis da crosstab (o compile da Library recusa `$F` ali com "Field not found").
+ */
+function checkCrosstab(ctx: Ctx, el: CrosstabElement, scope: Scope, path: string): void {
+  let escopoDosDados = scope;
+  if (el.datasetField !== undefined) {
+    if (ctx.gradeAtiva) {
+      report(ctx, 'INVALID_ATTRIBUTE', 'tabela cruzada de coleção não é suportada com reportlenz.datasource.campo ativo (ADR-015, restrição V1)', path);
+      return;
+    }
+    const decl = ctx.contractFields.find((f) => f.name === el.datasetField);
+    if (!decl) {
+      report(ctx, 'EXPR_UNKNOWN_REF', `tabela cruzada referencia campo-coleção $F{${el.datasetField}} não declarado no contrato`, path);
+    } else if (decl.type !== 'collection') {
+      report(ctx, 'INVALID_ATTRIBUTE', `tabela cruzada exige campo do tipo collection; "${el.datasetField}" é "${decl.type}"`, path);
+    }
+    escopoDosDados = {
+      fields: new Set((decl?.type === 'collection' ? decl.itemFields ?? [] : []).map((f) => f.name)),
+      parameters: BUILTIN_PARAMETERS,
+      variables: BUILTIN_VARIABLES,
+      grupos: new Set(),
+    };
+  } else if (path.startsWith('bands/') && !path.startsWith('bands/summary') && !/^bands\/groups\[\d+\]\/footer/.test(path)) {
+    report(
+      ctx,
+      'INVALID_ATTRIBUTE',
+      'tabela cruzada das linhas do relatório só vale no summary ou no rodapé de grupo; para outra banda, alimente-a por um campo-coleção',
+      path,
+    );
+  }
+
+  if (el.rowGroups.length === 0) report(ctx, 'INVALID_ATTRIBUTE', 'tabela cruzada sem grupo de linha', path);
+  if (el.columnGroups.length === 0) report(ctx, 'INVALID_ATTRIBUTE', 'tabela cruzada sem grupo de coluna', path);
+  if (el.measures.length === 0) report(ctx, 'INVALID_ATTRIBUTE', 'tabela cruzada sem medida', path);
+  if (el.rowGroups.length > MAXIMO_DE_GRUPOS_DA_CROSSTAB || el.columnGroups.length > MAXIMO_DE_GRUPOS_DA_CROSSTAB) {
+    report(ctx, 'INVALID_ATTRIBUTE', `tabela cruzada aceita até ${MAXIMO_DE_GRUPOS_DA_CROSSTAB} grupos de linha e ${MAXIMO_DE_GRUPOS_DA_CROSSTAB} de coluna`, path);
+  }
+  const nomes = [...el.rowGroups, ...el.columnGroups, ...el.measures].map((x) => x.name);
+  for (const nome of new Set(nomes.filter((n, i) => nomes.indexOf(n) !== i))) {
+    report(ctx, 'INVALID_ATTRIBUTE', `nome repetido entre grupos e medidas da tabela cruzada: "${nome}"`, path);
+  }
+
+  const escopoDasCelulas: Scope = {
+    fields: new Set(),
+    parameters: new Set([
+      ...BUILTIN_PARAMETERS,
+      ...(el.preservado?.filhos ?? []).filter((f) => f.tag === 'parameter' && f.atributos?.name).map((f) => f.atributos?.name ?? ''),
+    ]),
+    variables: new Set(variaveisDaCrosstab(el)),
+    grupos: new Set(),
+  };
+  const conteudo = (c: ConteudoDaCrosstab | undefined, p: string) => {
+    if (!c) return;
+    c.elements.forEach((inner, i) => checkElement(ctx, inner, escopoDasCelulas, `${p}/elements[${i}]`));
+    checkGuardados(ctx, c.preservado, escopoDasCelulas, p);
+  };
+  // orderByExpression/comparatorExpression (guardados no bucket) podem citar medidas e campos.
+  const escopoDoBucket: Scope = {
+    ...escopoDosDados,
+    variables: new Set([...escopoDosDados.variables, ...escopoDasCelulas.variables]),
+  };
+
+  conteudo(el.headerCell, `${path}/headerCell`);
+  for (const [tipo, grupos] of [
+    ['rowGroups', el.rowGroups],
+    ['columnGroups', el.columnGroups],
+  ] as const) {
+    grupos.forEach((g, i) => {
+      const p = `${path}/${tipo}[${i}]`;
+      if (!g.bucketExpression.trim()) report(ctx, 'INVALID_ATTRIBUTE', `grupo "${g.name}" sem expressão do bucket`, p);
+      checkExpr(ctx, g.bucketExpression, escopoDosDados, `${p}/bucketExpression`);
+      checkGuardados(ctx, g.preservadoDoBucket, escopoDoBucket, `${p}/bucket`);
+      checkGuardados(ctx, g.preservado, escopoDasCelulas, p);
+      conteudo(g.header, `${p}/header`);
+      conteudo(g.totalHeader, `${p}/totalHeader`);
+    });
+  }
+  el.measures.forEach((m, i) => {
+    const p = `${path}/measures[${i}]`;
+    if (!m.valueExpression.trim()) report(ctx, 'INVALID_ATTRIBUTE', `medida "${m.name}" sem expressão`, p);
+    checkExpr(ctx, m.valueExpression, escopoDosDados, `${p}/valueExpression`);
+    // ADR-033 §1: o G7 recusa no servidor; o designer acusa antes.
+    for (const atributo of ['incrementerFactoryClass', 'percentageCalculatorClass']) {
+      if (m.preservado?.atributos?.[atributo] !== undefined) report(ctx, 'INVALID_ATTRIBUTE', `${atributo} não permitido (medida ${m.name})`, p);
+    }
+  });
+
+  const linhas = new Set(el.rowGroups.map((g) => g.name));
+  const colunas = new Set(el.columnGroups.map((g) => g.name));
+  const combinacoes = new Set<string>();
+  el.cells.forEach((c, i) => {
+    const p = `${path}/cells[${i}]`;
+    if (c.rowTotalGroup !== undefined && !linhas.has(c.rowTotalGroup)) {
+      report(ctx, 'INVALID_ATTRIBUTE', `rowTotalGroup referencia grupo de linha inexistente: "${c.rowTotalGroup}"`, p);
+    }
+    if (c.columnTotalGroup !== undefined && !colunas.has(c.columnTotalGroup)) {
+      report(ctx, 'INVALID_ATTRIBUTE', `columnTotalGroup referencia grupo de coluna inexistente: "${c.columnTotalGroup}"`, p);
+    }
+    const chave = `${c.rowTotalGroup ?? ''}|${c.columnTotalGroup ?? ''}`;
+    if (combinacoes.has(chave)) report(ctx, 'INVALID_ATTRIBUTE', 'célula repetida na tabela cruzada (mesmos rowTotalGroup e columnTotalGroup)', p);
+    combinacoes.add(chave);
+    conteudo(c.contents, `${p}/contents`);
+    checkGuardados(ctx, c.preservado, escopoDasCelulas, p);
+  });
+  checkGuardados(ctx, el.preservadoDoDataset, escopoDosDados, `${path}/dataset`);
 }
 
 /**

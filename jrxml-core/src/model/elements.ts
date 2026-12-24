@@ -413,7 +413,97 @@ export type Element =
   | FrameElement
   | TableElement
   | ListElement
-  | ChartElement;
+  | ChartElement
+  | CrosstabElement;
+
+// ---------------------------------------------------------------------------
+// Tabela cruzada (ADR-033, REP-20)
+
+/** Cálculos de medida do subconjunto. */
+export type CalculoDaMedida = 'Sum' | 'Count' | 'DistinctCount' | 'Average' | 'Lowest' | 'Highest' | 'First' | 'Nothing';
+export const CALCULOS_DA_MEDIDA: readonly CalculoDaMedida[] = ['Sum', 'Count', 'DistinctCount', 'Average', 'Lowest', 'Highest', 'First', 'Nothing'];
+/** Classes Java aceitas no bucket e na medida; ficam como estão no JRXML (round-trip fiel ao Studio). */
+export const CLASSES_DA_CROSSTAB: readonly string[] = [
+  'java.lang.String',
+  'java.lang.Integer',
+  'java.lang.Long',
+  'java.lang.Short',
+  'java.lang.Double',
+  'java.lang.Float',
+  'java.math.BigDecimal',
+  'java.math.BigInteger',
+  'java.lang.Boolean',
+  'java.util.Date',
+  'java.sql.Date',
+  'java.sql.Timestamp',
+  'java.time.LocalDate',
+  'java.time.LocalDateTime',
+];
+/** Kinds aceitos dentro de uma célula da crosstab (ADR-033 §2). */
+export const KINDS_NA_CELULA_DA_CROSSTAB: readonly ElementKind[] = ['staticText', 'textField', 'line', 'rectangle', 'frame'];
+/** Limite do V1 de grupos de linha e de coluna. */
+export const MAXIMO_DE_GRUPOS_DA_CROSSTAB = 3;
+
+/** Conteúdo de uma célula (`<header>`, `<totalHeader>`, `<contents>`, `<headerCell>`). */
+export interface ConteudoDaCrosstab {
+  elements: Element[];
+  /** Atributos e filhos que o modelo não lê (style, mode, backcolor, `<box>`), REP-10. */
+  preservado?: Preservado;
+}
+
+/** Grupo de linha (`size` = width) ou de coluna (`size` = height). */
+export interface GrupoDaCrosstab {
+  name: string;
+  /** `$F` da origem (item da coleção ou relatório). */
+  bucketExpression: string;
+  bucketClass: string;
+  /** Ausente = Ascending. */
+  order?: 'Ascending' | 'Descending';
+  /** Ausente = None (sem total). */
+  totalPosition?: 'Start' | 'End' | 'None';
+  size: number;
+  header?: ConteudoDaCrosstab;
+  totalHeader?: ConteudoDaCrosstab;
+  preservado?: Preservado;
+  /** O que o `<bucket>` trouxe e o modelo não lê (orderByExpression, comparatorExpression). */
+  preservadoDoBucket?: Preservado;
+}
+
+export interface MedidaDaCrosstab {
+  name: string;
+  /** Ausente = Nothing. */
+  calculation?: CalculoDaMedida;
+  valueExpression: string;
+  valueClass: string;
+  preservado?: Preservado;
+}
+
+/** Célula de dados; com `rowTotalGroup`/`columnTotalGroup`, a de total daquele grupo. */
+export interface CelulaDaCrosstab {
+  width?: number;
+  height?: number;
+  rowTotalGroup?: string;
+  columnTotalGroup?: string;
+  contents: ConteudoDaCrosstab;
+  preservado?: Preservado;
+}
+
+/**
+ * Tabela cruzada (`kind="crosstab"`, ADR-033). Com `datasetField`, os dados vêm de um campo-coleção
+ * (datasetRun, como a lista); sem ele, das linhas do relatório. Dentro das células só valem as
+ * variáveis da crosstab: `$V{grupo}`, `$V{medida}` e os totais `$V{medida_grupo_ALL}`.
+ */
+export interface CrosstabElement extends ElementBase {
+  kind: 'crosstab';
+  datasetField?: string;
+  headerCell?: ConteudoDaCrosstab;
+  rowGroups: GrupoDaCrosstab[];
+  columnGroups: GrupoDaCrosstab[];
+  measures: MedidaDaCrosstab[];
+  cells: CelulaDaCrosstab[];
+  /** O que o `<dataset>` trouxe e o modelo não lê (REP-10). */
+  preservadoDoDataset?: Preservado;
+}
 
 /** Discriminante de `Element` (`element.kind`). */
 export type ElementKind = Element['kind'];
