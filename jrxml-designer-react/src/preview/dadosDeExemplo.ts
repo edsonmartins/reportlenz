@@ -65,6 +65,21 @@ export function valorDeCodigoDeBarras(tipo: BarcodeType, nome: string, indice = 
       return `1234${sequencia}0`.padEnd(8, '0'); // nº PAR de dígitos
     case 'Code39':
       return `${nome}-${sequencia}`.toUpperCase().replace(/[^A-Z0-9 .$/+%-]/g, '-');
+    // REP-22: amostras provadas no SimbologiasTest (render-service).
+    case 'UPCA':
+      return `03600029${sequencia}`; // 11 dígitos; o barcode4j calcula o verificador
+    case 'UPCE':
+      return `0425${sequencia}`; // sistema numérico 0 + 6 dígitos
+    case 'Codabar':
+      return `a1234${sequencia}b`; // início e fim (a..d) em minúscula
+    case 'EAN128':
+      return `10LOTE${sequencia}`; // AI 10 (lote), sem parênteses
+    case 'RoyalMailCustomer':
+      return `SN34RD${sequencia}`;
+    case 'USPSIntelligentMail':
+      return `0123456709498765${sequencia}0`; // 20 dígitos do tracking; o 2º entre 0 e 4
+    case 'POSTNET':
+      return `12${sequencia}`; // CEP de 5 dígitos
     default:
       // Code128, QR, DataMatrix, PDF417 aceitam texto livre.
       return indice > 0 ? `${nome} exemplo ${indice + 1}` : `${nome} exemplo`;

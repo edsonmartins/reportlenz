@@ -36,7 +36,7 @@ describe('conferir no catálogo', () => {
 
   it('confere propriedade solta e objeto parcial sem exigir as obrigatórias', () => {
     expect(conferirPropriedade('barcode', 'barcodeType', 'QRCode')).toEqual([]);
-    expect(conferirPropriedade('barcode', 'barcodeType', 'UPCA')).toHaveLength(1);
+    expect(conferirPropriedade('barcode', 'barcodeType', 'Code93')).toHaveLength(1);
     expect(conferirObjeto('pageFormat', { leftMargin: 30 }, 'pagina', false)).toEqual([]);
     expect(conferirObjeto('pageFormat', { leftMargin: 30 }, 'pagina')).not.toEqual([]);
   });

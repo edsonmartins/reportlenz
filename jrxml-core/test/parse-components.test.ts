@@ -166,12 +166,12 @@ describe('jrxml-core · parseJrxml — componentes (4.1c)', () => {
   });
 
   it('acusa UNSUPPORTED_ELEMENT para barcode fora do subconjunto', () => {
-    const xml = ETIQUETA_BARCODE.replace('barcode4j:EAN13', 'barcode4j:POSTNET');
+    const xml = ETIQUETA_BARCODE.replace('barcode4j:EAN13', 'barcode4j:Code93');
     const result = parseJrxml(xml);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors[0]?.code).toBe('UNSUPPORTED_ELEMENT');
-    expect(result.errors[0]?.message).toContain('POSTNET');
+    expect(result.errors[0]?.message).toContain('Code93');
   });
 
   it('mapeia grupo de colunas (merge de cabeçalho — Fase 3)', () => {

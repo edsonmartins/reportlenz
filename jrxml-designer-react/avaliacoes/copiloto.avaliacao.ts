@@ -161,6 +161,21 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-22: simbologia nova do catálogo.
+    nome: 'código GS1-128 do lote no rodapé',
+    modelo: REFERENCIA_FATURA,
+    pedido:
+      'Adicione um field "lote" (texto) ao contrato e, no pageFooter, um código de barras EAN-128 (GS1-128) com "10" + $F{lote}, sem texto legível.',
+    aceite: ({ template }) => {
+      const b = elementos(template, { tipo: 'secao', secao: 'pageFooter' }).find((x) => x.kind === 'barcode');
+      if (b?.kind !== 'barcode') return 'pageFooter sem barcode';
+      return se(
+        b.barcodeType === 'EAN128' && b.expression.includes('$F{lote}') && b.textPosition === 'none',
+        `barcode ${json({ tipo: b.barcodeType, expr: b.expression, texto: b.textPosition })}`,
+      );
+    },
+  },
+  {
     nome: 'campo novo no contrato e no cabeçalho',
     modelo: REFERENCIA_FATURA,
     pedido: 'Adicione um field "cliente_cnpj" (texto) ao contrato e mostre-o no pageHeader ao lado do texto que já existe.',

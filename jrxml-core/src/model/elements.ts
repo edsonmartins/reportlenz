@@ -109,19 +109,45 @@ export interface ImageElement extends ElementBase, Avaliacao {
   onErrorType?: 'Error' | 'Blank' | 'Icon';
 }
 
-/** Tipos de código de barras cobertos pelo subconjunto (etiqueta A4, boleto). */
+/**
+ * Simbologias do barcode4j cobertas pelo subconjunto. O nome é o sufixo do kind no JRXML
+ * (`barcode4j:<nome>`). UPC-A, UPC-E, Codabar, EAN-128 e as postais entraram no REP-22.
+ */
 export type BarcodeType =
   | 'Code128'
   | 'Code39'
   | 'EAN13'
   | 'EAN8'
   | 'Interleaved2Of5'
+  | 'UPCA'
+  | 'UPCE'
+  | 'Codabar'
+  | 'EAN128'
+  | 'RoyalMailCustomer'
+  | 'USPSIntelligentMail'
+  | 'POSTNET'
   | 'QRCode'
   | 'DataMatrix'
   | 'PDF417';
 
-/** Simbologias LINEARES — as únicas com texto legível (ADR-023). */
-export const BARCODES_LINEARES: readonly BarcodeType[] = ['Code128', 'Code39', 'EAN13', 'EAN8', 'Interleaved2Of5'];
+/** Simbologias LINEARES — as únicas com texto legível (ADR-023). Inclui as postais de 4 estados. */
+export const BARCODES_LINEARES: readonly BarcodeType[] = [
+  'Code128',
+  'Code39',
+  'EAN13',
+  'EAN8',
+  'Interleaved2Of5',
+  'UPCA',
+  'UPCE',
+  'Codabar',
+  'EAN128',
+  'RoyalMailCustomer',
+  'USPSIntelligentMail',
+  'POSTNET',
+];
+
+/** Todas as simbologias, lineares primeiro e 2D no fim (ordem das listas de escolha). */
+export const BARCODES: readonly BarcodeType[] = [...BARCODES_LINEARES, 'QRCode', 'DataMatrix', 'PDF417'];
 
 /** Posição do texto legível sob/sobre as barras (`textPosition` do barcode4j). */
 export type TextPosition = 'none' | 'bottom' | 'top';

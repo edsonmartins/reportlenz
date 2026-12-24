@@ -26,7 +26,7 @@ import type {
   TextField,
   TextPosition,
 } from '../model/elements.js';
-import { BARCODES_LINEARES } from '../model/elements.js';
+import { BARCODES, BARCODES_LINEARES } from '../model/elements.js';
 import type { Bounds, NoXml, PageFormat, Pen, Preservado, WhenNoDataType } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
 import type { ConditionalStyle, Style, StyleProps } from '../model/styles.js';
@@ -624,16 +624,7 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
 // Componentes (table, barcode) e subreport — tarefa 4.1c
 
 /** Kinds barcode4j do dialeto 7 → subconjunto BarcodeType do modelo. */
-const BARCODE_KINDS: Record<string, BarcodeType> = {
-  'barcode4j:Code128': 'Code128',
-  'barcode4j:Code39': 'Code39',
-  'barcode4j:EAN13': 'EAN13',
-  'barcode4j:EAN8': 'EAN8',
-  'barcode4j:Interleaved2Of5': 'Interleaved2Of5',
-  'barcode4j:QRCode': 'QRCode',
-  'barcode4j:DataMatrix': 'DataMatrix',
-  'barcode4j:PDF417': 'PDF417',
-};
+const BARCODE_KINDS: Record<string, BarcodeType> = Object.fromEntries(BARCODES.map((b) => [`barcode4j:${b}`, b]));
 
 function parseComponent(ctx: Ctx, node: XmlNode, path: string): Element | undefined {
   const component = child(node, 'component');
