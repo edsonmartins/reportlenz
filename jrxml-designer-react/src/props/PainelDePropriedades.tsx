@@ -694,6 +694,34 @@ export function PainelDePropriedades() {
         no: <EditorDeTabela key="tabela" caminho={caminho} tabela={elemento} />,
       });
       break;
+    case 'break':
+      linhas.push({
+        id: 'breakType',
+        rotulo: 'Tipo de quebra',
+        no: (
+          <Linha key="breakType" id="breakType" rotulo="Tipo de quebra">
+            <Select
+              size="xs"
+              aria-label="Tipo de quebra"
+              data={[
+                { value: 'Page', label: 'Página' },
+                { value: 'Column', label: 'Coluna' },
+              ]}
+              value={elemento.breakType ?? 'Page'}
+              onChange={(v) =>
+                mudarElemento((el) => {
+                  if (el.kind !== 'break') return el;
+                  const copia = { ...el };
+                  delete copia.breakType;
+                  return v === 'Column' ? { ...copia, breakType: 'Column' } : copia;
+                })
+              }
+              allowDeselect={false}
+            />
+          </Linha>
+        ),
+      });
+      break;
     case 'line':
     case 'ellipse':
     case 'frame':

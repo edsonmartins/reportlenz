@@ -508,6 +508,7 @@ const CONHECIDOS_POR_KIND: Record<string, { atributos: readonly string[]; filhos
   line: { atributos: ['direction'], filhos: ['pen'] },
   rectangle: { atributos: ['radius'], filhos: ['pen'] },
   ellipse: { atributos: [], filhos: ['pen'] },
+  break: { atributos: ['type'], filhos: [] },
   image: { atributos: ['scaleImage', 'onErrorType', ...ATRIBUTOS_DE_AVALIACAO], filhos: ['expression'] },
   frame: { atributos: [], filhos: ['element'] },
   component: { atributos: [], filhos: ['component'] },
@@ -568,6 +569,12 @@ function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | un
         kind: 'ellipse',
         ...parseElementBase(ctx, node, path),
         ...opt('pen', parsePen(ctx, child(node, 'pen'), `${path}/pen`)),
+      };
+    case 'break':
+      return {
+        kind: 'break',
+        ...parseElementBase(ctx, node, path),
+        ...opt('breakType', oneOf(ctx, attr(node, 'type'), ['Page', 'Column'] as const, 'type', path)),
       };
     case 'image': {
       const expression = text(child(node, 'expression'));

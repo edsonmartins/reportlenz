@@ -120,6 +120,20 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-13: quebra de página no fim de cada grupo.
+    nome: 'cada categoria numa página nova',
+    modelo: REFERENCIA_FATURA,
+    pedido: 'Insira uma quebra de página no rodapé do grupo por_categoria, para cada categoria começar numa página nova.',
+    aceite: ({ template }) => {
+      const quebras = elementos(template, { tipo: 'grupo', nome: 'por_categoria', parte: 'footer' }).filter((x) => x.kind === 'break');
+      if (quebras.length === 0) return 'rodapé do grupo sem break';
+      return se(
+        quebras.every((x) => x.kind === 'break' && (x.breakType ?? 'Page') === 'Page'),
+        `tipos ${json(quebras.map((x) => (x.kind === 'break' ? (x.breakType ?? 'Page') : x.kind)))}`,
+      );
+    },
+  },
+  {
     nome: 'campo novo no contrato e no cabeçalho',
     modelo: REFERENCIA_FATURA,
     pedido: 'Adicione um field "cliente_cnpj" (texto) ao contrato e mostre-o no pageHeader ao lado do texto que já existe.',

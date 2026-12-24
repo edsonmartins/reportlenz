@@ -55,9 +55,9 @@ A recusa seria mais simples, mas na prática bloquearia quase todo relatório do
 - **Grupos com várias bandas.** Só a primeira banda de `groupHeader` e de `groupFooter` é lida.
 - **Ausente vira explícito.** `splitType` ausente vira `Stretch` no modelo e sai ausente; para o engine
   é o mesmo.
-- **Elementos fora do subconjunto.** Um `break` ou outro elemento fora do subconjunto continua recusado
-  com `UNSUPPORTED_ELEMENT`, porque guardar um elemento posicionado sem desenhá-lo no canvas enganaria
-  quem edita. Eles entram como tarefas próprias do REP-2.
+- **Elementos fora do subconjunto.** Um elemento fora do subconjunto continua recusado com
+  `UNSUPPORTED_ELEMENT`, porque guardar um elemento posicionado sem desenhá-lo no canvas enganaria quem
+  edita. Eles entram como tarefas próprias do REP-2 (o `break` entrou no REP-13).
 
 ## Consequências
 

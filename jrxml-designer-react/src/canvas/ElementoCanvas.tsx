@@ -87,6 +87,13 @@ function conteudo(el: Element, zoom: number): ReactNode {
       return <Placeholder rotulo={`subreport: ${el.templateExpression}`} zoom={zoom} />;
     case 'frame':
       return <Placeholder rotulo={`frame · ${el.elements.length} elemento(s)`} zoom={zoom} />;
+    case 'break':
+      // REP-13: a quebra só tem a posição vertical; o rótulo fica logo acima da linha tracejada.
+      return (
+        <div style={{ position: 'absolute', bottom: '100%', left: 0, fontSize: 7 * zoom, lineHeight: 1, whiteSpace: 'nowrap', color: 'var(--mantine-color-red-7)' }}>
+          {el.breakType === 'Column' ? 'quebra de coluna' : 'quebra de página'}
+        </div>
+      );
     case 'line':
     case 'rectangle':
     case 'ellipse':
@@ -129,6 +136,8 @@ function molduraDoKind(el: Element): CSSProperties {
       };
     case 'ellipse':
       return { border: `${Math.max(1, el.pen?.lineWidth ?? 1)}px solid ${el.pen?.lineColor ?? '#000'}`, borderRadius: '50%' };
+    case 'break':
+      return { borderTop: '2px dashed var(--mantine-color-red-6)' };
     default:
       return {};
   }

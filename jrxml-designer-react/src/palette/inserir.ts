@@ -47,6 +47,17 @@ export const PRESETS_DE_ELEMENTO: PresetDeElemento[] = [
   },
   {
     grupo: 'básicos',
+    rotulo: 'Quebra de página',
+    // REP-13: altura 1; o que vem abaixo dela na banda vai para a próxima página.
+    criar: () => ({ kind: 'break', bounds: { x: 0, y: 5, width: 200, height: 1 } }),
+  },
+  {
+    grupo: 'básicos',
+    rotulo: 'Quebra de coluna',
+    criar: () => ({ kind: 'break', bounds: { x: 0, y: 5, width: 200, height: 1 }, breakType: 'Column' }),
+  },
+  {
+    grupo: 'básicos',
     rotulo: 'Sub-relatório',
     // Contrato do filho via parâmetros; datasource sobre coleção do contrato (ajuste no painel).
     criar: () => ({
