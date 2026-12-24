@@ -13,7 +13,7 @@ import { mmParaPt } from '../canvas/geometria';
 import { colunaDoCampo } from '../store/mutacoes';
 
 export interface PresetDeElemento {
-  grupo: 'básicos' | 'barcode';
+  grupo: 'básicos' | 'paginação' | 'barcode';
   rotulo: string;
   criar: () => Element;
 }
@@ -78,6 +78,46 @@ export const PRESETS_DE_ELEMENTO: PresetDeElemento[] = [
       // ADR-020: literal "repo:<codename>" de um template PUBLICADO (o checker aponta até ajustar).
       templateExpression: '"repo:codename_publicado"',
       parameters: [],
+    }),
+  },
+  // REP-17: atalhos como os Composite Elements do Studio.
+  {
+    grupo: 'paginação',
+    rotulo: 'Número da página',
+    criar: () => ({ kind: 'textField', bounds: { x: 5, y: 2, width: 40, height: 16 }, expression: '$V{PAGE_NUMBER}' }),
+  },
+  {
+    grupo: 'paginação',
+    rotulo: 'Total de páginas',
+    // O total só existe no fim do relatório (REP-11).
+    criar: () => ({ kind: 'textField', bounds: { x: 5, y: 2, width: 40, height: 16 }, expression: '$V{PAGE_NUMBER}', evaluationTime: 'Report' }),
+  },
+  {
+    grupo: 'paginação',
+    rotulo: 'Página X de Y',
+    // Dois campos num frame: o da página atual e o do total, avaliado no fim do relatório.
+    criar: () => ({
+      kind: 'frame',
+      bounds: { x: 5, y: 2, width: 160, height: 16 },
+      elements: [
+        {
+          kind: 'textField',
+          bounds: { x: 0, y: 0, width: 110, height: 16 },
+          style: { hAlign: 'Right' },
+          expression: '"Página " + $V{PAGE_NUMBER} + " de"',
+        },
+        { kind: 'textField', bounds: { x: 110, y: 0, width: 50, height: 16 }, expression: '" " + $V{PAGE_NUMBER}', evaluationTime: 'Report' },
+      ],
+    }),
+  },
+  {
+    grupo: 'paginação',
+    rotulo: 'Data e hora atuais',
+    criar: () => ({
+      kind: 'textField',
+      bounds: { x: 5, y: 2, width: 120, height: 16 },
+      expression: 'new java.util.Date()',
+      pattern: 'dd/MM/yyyy HH:mm',
     }),
   },
   {
