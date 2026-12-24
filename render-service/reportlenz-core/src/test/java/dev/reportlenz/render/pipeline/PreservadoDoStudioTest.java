@@ -71,6 +71,19 @@ class PreservadoDoStudioTest {
 
     @Test
     @EnabledIf("fixturesDisponiveis")
+    void aCrosstabDoStudioVoltaComOMesmoDesign() throws Exception {
+        // REP-20 (ADR-033): o que o modelo lê da crosstab e o que fica guardado chegam iguais à Library.
+        String original = comoALibraryLe(ler("studio_crosstab_original"));
+        String preservado = comoALibraryLe(ler("studio_crosstab_preservado"));
+
+        assertThat(preservado).isEqualTo(original);
+        assertThat(original)
+                .contains("kind=\"crosstab\"", "repeatColumnHeaders=\"false\"", "orderByExpression", "percentageType=\"GrandTotal\"",
+                        "<parameter name=\"moeda\"", "backcolor=\"#EEEEEE\"", "subDataset=\"itens_ds\"", "rowTotalGroup=\"linha\"");
+    }
+
+    @Test
+    @EnabledIf("fixturesDisponiveis")
     void oQueFicouGuardadoContinuaPassandoPelosGates() throws Exception {
         // O <import> do Studio volta guardado, e o G7 (ADR-016) o recusa como recusaria no original.
         assertThatThrownBy(() -> new CompiladorJrxml().compilar(ler("studio_preservado")))

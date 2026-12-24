@@ -11,7 +11,7 @@
  */
 import type { Band, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl } from '../model/contract.js';
-import type { BarcodeElement, ChartElement, ColunaDeTabela, Element, FrameElement, ImageElement, Link, ListElement, Paragraph, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
+import type { BarcodeElement, ChartElement, ConteudoDaCrosstab, CrosstabElement, GrupoDaCrosstab, ColunaDeTabela, Element, FrameElement, ImageElement, Link, ListElement, Paragraph, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { PROPRIEDADE_DATASOURCE } from '../model/datasource.js';
 import type { NoXml, Pen, Preservado } from '../model/primitives.js';
@@ -480,6 +480,103 @@ function writeList(w: Writer, el: ListElement): void {
   });
 }
 
+/** Conteúdo de célula da crosstab: `<tag/>` quando vazio, como o `JRXmlWriter`. */
+function writeConteudoDaCrosstab(w: Writer, tag: string, c: ConteudoDaCrosstab | undefined): void {
+  if (!c) return;
+  const open = `<${tag}${attrs(comGuardados([], c.preservado))}`;
+  if (c.elements.length === 0 && !temFilhosGuardados(c.preservado)) {
+    w.line(`${open}/>`);
+    return;
+  }
+  w.block(`${open}>`, `</${tag}>`, () => {
+    for (const el of c.elements) writeElement(w, el);
+    writeGuardados(w, c.preservado);
+  });
+}
+
+function writeGrupoDaCrosstab(w: Writer, tag: 'rowGroup' | 'columnGroup', g: GrupoDaCrosstab): void {
+  const grupo = comGuardados(
+    [
+      ['name', g.name],
+      ['totalPosition', g.totalPosition],
+      [tag === 'rowGroup' ? 'width' : 'height', g.size],
+    ],
+    g.preservado,
+  );
+  w.block(`<${tag}${attrs(grupo)}>`, `</${tag}>`, () => {
+    const bucket = comGuardados(
+      [
+        ['order', g.order],
+        ['class', g.bucketClass],
+      ],
+      g.preservadoDoBucket,
+    );
+    w.block(`<bucket${attrs(bucket)}>`, '</bucket>', () => {
+      w.line(`<expression>${cdata(g.bucketExpression)}</expression>`);
+      writeGuardados(w, g.preservadoDoBucket);
+    });
+    writeConteudoDaCrosstab(w, 'header', g.header);
+    writeConteudoDaCrosstab(w, 'totalHeader', g.totalHeader);
+    writeGuardados(w, g.preservado);
+  });
+}
+
+/** Tabela cruzada (ADR-033), na ordem do `JRXmlWriter` da 7.1.1. */
+function writeCrosstab(w: Writer, el: CrosstabElement): void {
+  w.block(`<element${elementOpenAttrs(el, 'crosstab')}>`, '</element>', () => {
+    const dataset = comGuardados([], el.preservadoDoDataset);
+    if (el.datasetField === undefined && !temFilhosGuardados(el.preservadoDoDataset)) {
+      w.line(`<dataset${attrs(dataset)}/>`);
+    } else {
+      w.block(`<dataset${attrs(dataset)}>`, '</dataset>', () => {
+        if (el.datasetField !== undefined) {
+          w.block(`<datasetRun${attrs([['subDataset', datasetNameFor(el.datasetField)]])}>`, '</datasetRun>', () => {
+            w.line(
+              `<dataSourceExpression>${cdata(
+                `new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($F{${el.datasetField ?? ''}})`,
+              )}</dataSourceExpression>`,
+            );
+          });
+        }
+        writeGuardados(w, el.preservadoDoDataset);
+      });
+    }
+    writeConteudoDaCrosstab(w, 'headerCell', el.headerCell);
+    for (const g of el.rowGroups) writeGrupoDaCrosstab(w, 'rowGroup', g);
+    for (const g of el.columnGroups) writeGrupoDaCrosstab(w, 'columnGroup', g);
+    for (const m of el.measures) {
+      const medida = comGuardados(
+        [
+          ['name', m.name],
+          ['calculation', m.calculation],
+          ['class', m.valueClass],
+        ],
+        m.preservado,
+      );
+      w.block(`<measure${attrs(medida)}>`, '</measure>', () => {
+        w.line(`<expression>${cdata(m.valueExpression)}</expression>`);
+        writeGuardados(w, m.preservado);
+      });
+    }
+    for (const c of el.cells) {
+      const celula = comGuardados(
+        [
+          ['width', c.width],
+          ['height', c.height],
+          ['rowTotalGroup', c.rowTotalGroup],
+          ['columnTotalGroup', c.columnTotalGroup],
+        ],
+        c.preservado,
+      );
+      w.block(`<cell${attrs(celula)}>`, '</cell>', () => {
+        writeConteudoDaCrosstab(w, 'contents', c.contents);
+        writeGuardados(w, c.preservado);
+      });
+    }
+    writeFimDoElemento(w, el);
+  });
+}
+
 /** Gráfico 2D (ADR-032), na forma que o `JRXmlWriter` da 7.1.1 emite. */
 function writeGrafico(w: Writer, el: ChartElement): void {
   const open = `<element${elementOpenAttrs(el, 'chart', [
@@ -627,6 +724,9 @@ function writeElement(w: Writer, el: Element): void {
       return;
     case 'chart':
       writeGrafico(w, el);
+      return;
+    case 'crosstab':
+      writeCrosstab(w, el);
       return;
     case 'list':
       writeList(w, el);

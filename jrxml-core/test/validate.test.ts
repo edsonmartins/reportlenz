@@ -40,7 +40,7 @@ describe('jrxml-core · validateSchema (6.1)', () => {
       '\t<detail>',
       '\t\t<band height="20">',
       '\t\t\t<element kind="staticText" x="0" y="0" width="10" height="10"><text>ok</text></element>',
-      '\t\t\t<element kind="crosstab" x="0" y="0" width="10" height="10"/>',
+      '\t\t\t<element kind="generic" x="0" y="0" width="10" height="10"/>',
       '\t\t</band>',
       '\t</detail>',
       '</jasperReport>',

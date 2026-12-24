@@ -1,0 +1,169 @@
+<jasperReport name="studio_crosstab" dpi="72" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="30" bottomMargin="30" uuid="99af1b2c-83ad-4891-b602-a80c176e2781">
+	<dataset name="itens_ds" uuid="80931566-0f12-4fc4-90b2-d67e8a3ac0a0">
+		<field name="produto" class="java.lang.String"/>
+		<field name="loja" class="java.lang.String"/>
+		<field name="quantidade" class="java.lang.Long"/>
+	</dataset>
+	<field name="categoria" class="java.lang.String"/>
+	<field name="mes" class="java.lang.String"/>
+	<field name="total" class="java.math.BigDecimal"/>
+	<field name="itens" class="java.util.List"/>
+	<detail>
+		<band height="90">
+			<element kind="crosstab" uuid="7ab7007d-15d7-423d-9a77-587254e0765d" x="0" y="0" width="555" height="80">
+				<dataset>
+					<datasetRun uuid="0eff5c39-cabb-450d-9d3a-6b78dbcba917" subDataset="itens_ds">
+						<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($F{itens})]]></dataSourceExpression>
+					</datasetRun>
+				</dataset>
+				<headerCell>
+					<element kind="textField" uuid="d8bb6317-b068-4676-bd77-2e969fc9e4ed" x="0" y="0" width="100" height="20">
+						<expression><![CDATA["Categoria"]]></expression>
+					</element>
+				</headerCell>
+				<rowGroup name="linha" totalPosition="End" width="100">
+					<bucket class="java.lang.String">
+						<expression><![CDATA[$F{produto}]]></expression>
+					</bucket>
+					<header>
+						<element kind="textField" uuid="b7278567-5781-4cfa-b722-f92a69756898" x="0" y="0" width="100" height="20">
+							<expression><![CDATA[$V{linha}]]></expression>
+						</element>
+					</header>
+					<totalHeader>
+						<element kind="textField" uuid="4b3b5f2b-ac02-4f87-955c-8f119c336406" x="0" y="0" width="100" height="20">
+							<expression><![CDATA["Total"]]></expression>
+						</element>
+					</totalHeader>
+				</rowGroup>
+				<columnGroup name="coluna" totalPosition="End" height="20">
+					<bucket class="java.lang.String">
+						<expression><![CDATA[$F{loja}]]></expression>
+					</bucket>
+					<header>
+						<element kind="textField" uuid="998c4b52-cf76-443e-9ab0-13f17ae56b4c" x="0" y="0" width="60" height="20">
+							<expression><![CDATA[$V{coluna}]]></expression>
+						</element>
+					</header>
+					<totalHeader>
+						<element kind="textField" uuid="cbb78c30-0fcf-4f16-a980-43b10de1fd4b" x="0" y="0" width="60" height="20">
+							<expression><![CDATA["Total"]]></expression>
+						</element>
+					</totalHeader>
+				</columnGroup>
+				<measure name="soma" calculation="Sum" class="java.lang.Long">
+					<expression><![CDATA[$F{quantidade}]]></expression>
+				</measure>
+				<cell width="60" height="20">
+					<contents>
+						<element kind="textField" uuid="1d813230-854b-4daf-a4b5-788448708352" x="0" y="0" width="60" height="20">
+							<expression><![CDATA[$V{soma}]]></expression>
+						</element>
+					</contents>
+				</cell>
+				<cell width="60" height="20" rowTotalGroup="linha">
+					<contents>
+						<element kind="textField" uuid="e05c256c-6dbf-4c54-9212-4eeaa6a2cf95" x="0" y="0" width="60" height="20">
+							<expression><![CDATA[$V{soma}]]></expression>
+						</element>
+					</contents>
+				</cell>
+				<cell width="60" height="20" columnTotalGroup="coluna">
+					<contents>
+						<element kind="textField" uuid="ac895092-7679-430f-8a0b-f847a42effa6" x="0" y="0" width="60" height="20">
+							<expression><![CDATA[$V{soma}]]></expression>
+						</element>
+					</contents>
+				</cell>
+				<cell width="60" height="20" rowTotalGroup="linha" columnTotalGroup="coluna">
+					<contents>
+						<element kind="textField" uuid="5f3e7d59-bba4-4e56-901d-d0c7ef7fee63" x="0" y="0" width="60" height="20">
+							<expression><![CDATA[$V{soma}]]></expression>
+						</element>
+					</contents>
+				</cell>
+			</element>
+		</band>
+	</detail>
+	<summary height="90">
+		<element kind="crosstab" uuid="383cde37-6de0-4b3a-b6c2-dc4c11c50476" x="0" y="0" width="555" height="80" repeatColumnHeaders="false">
+			<dataset/>
+			<parameter name="moeda" class="java.lang.String">
+				<expression><![CDATA["R$"]]></expression>
+			</parameter>
+			<headerCell>
+				<element kind="textField" uuid="8771b1e5-e899-403d-b765-5f790113d1b8" x="0" y="0" width="100" height="20">
+					<expression><![CDATA["Categoria"]]></expression>
+				</element>
+			</headerCell>
+			<rowGroup name="linha" totalPosition="End" width="100">
+				<bucket order="Descending" class="java.lang.String">
+					<expression><![CDATA[$F{categoria}]]></expression>
+					<orderByExpression><![CDATA[$V{soma}]]></orderByExpression>
+				</bucket>
+				<header>
+					<element kind="textField" uuid="2ce20133-d9a7-45d0-bfd5-93d56d72cd77" x="0" y="0" width="100" height="20">
+						<expression><![CDATA[$V{linha}]]></expression>
+					</element>
+				</header>
+				<totalHeader>
+					<element kind="textField" uuid="e483d268-d733-422b-a4bd-d6e28d05aea3" x="0" y="0" width="100" height="20">
+						<expression><![CDATA["Total"]]></expression>
+					</element>
+				</totalHeader>
+			</rowGroup>
+			<columnGroup name="coluna" totalPosition="End" height="20">
+				<bucket class="java.lang.String">
+					<expression><![CDATA[$F{mes}]]></expression>
+				</bucket>
+				<header>
+					<element kind="textField" uuid="50699f00-37cf-46b3-99f5-5a49669954d1" x="0" y="0" width="60" height="20">
+						<expression><![CDATA[$V{coluna}]]></expression>
+					</element>
+				</header>
+				<totalHeader>
+					<element kind="textField" uuid="7f5e5d6a-f817-417c-a1c6-1b25c28b0cf7" x="0" y="0" width="60" height="20">
+						<expression><![CDATA["Total"]]></expression>
+					</element>
+				</totalHeader>
+			</columnGroup>
+			<measure name="soma" calculation="Sum" class="java.math.BigDecimal" percentageType="GrandTotal">
+				<expression><![CDATA[$F{total}]]></expression>
+			</measure>
+			<cell width="60" height="20">
+				<contents>
+					<element kind="textField" uuid="7186e31b-165f-423d-b944-27c7eb67a2f5" x="0" y="0" width="60" height="20">
+						<expression><![CDATA[$V{soma}]]></expression>
+					</element>
+				</contents>
+			</cell>
+			<cell width="60" height="20" rowTotalGroup="linha">
+				<contents mode="Opaque" backcolor="#EEEEEE">
+					<box>
+						<pen lineWidth="0.5"/>
+					</box>
+					<element kind="textField" uuid="758565a7-c39e-42c7-919a-c871e77e258b" x="0" y="0" width="60" height="20">
+						<expression><![CDATA[$V{soma}]]></expression>
+					</element>
+				</contents>
+			</cell>
+			<cell width="60" height="20" columnTotalGroup="coluna">
+				<contents>
+					<element kind="textField" uuid="2b44e750-6b9a-4780-ab24-a87c22bb021f" x="0" y="0" width="60" height="20">
+						<expression><![CDATA[$V{soma}]]></expression>
+					</element>
+				</contents>
+			</cell>
+			<cell width="60" height="20" rowTotalGroup="linha" columnTotalGroup="coluna">
+				<contents mode="Opaque" backcolor="#EEEEEE">
+					<box>
+						<pen lineWidth="0.5"/>
+					</box>
+					<element kind="textField" uuid="3cc89619-e285-47e0-a6ee-addfa199af86" x="0" y="0" width="60" height="20">
+						<expression><![CDATA[$V{soma}]]></expression>
+					</element>
+				</contents>
+			</cell>
+		</element>
+	</summary>
+</jasperReport>

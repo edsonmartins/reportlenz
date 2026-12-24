@@ -146,14 +146,14 @@ describe('jrxml-core · parseJrxml (dialeto 7)', () => {
   it('acusa UNSUPPORTED_ELEMENT com caminho para kind fora do subconjunto', () => {
     const xml = `<jasperReport name="x">
       <detail><band height="20">
-        <element kind="crosstab" x="0" y="0" width="100" height="20"/>
+        <element kind="generic" x="0" y="0" width="100" height="20"/>
       </band></detail>
     </jasperReport>`;
     const result = parseJrxml(xml);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     const e = result.errors.find((x) => x.code === 'UNSUPPORTED_ELEMENT');
-    expect(e?.message).toContain('crosstab');
+    expect(e?.message).toContain('generic');
     expect(e?.path).toBe('jasperReport/detail/band[0]/element[0]');
   });
 
