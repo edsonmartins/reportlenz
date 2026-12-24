@@ -28,6 +28,7 @@ import { BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { ExpressionEditor } from '../expression/ExpressionEditor';
+import { AvisoDoGuardado } from './AvisoDoGuardado';
 import { EditorDeTabela } from './EditorDeTabela';
 import { GerenciadorDeEstilos } from './GerenciadorDeEstilos';
 import { GerenciadorDeGrupos } from './GerenciadorDeGrupos';
@@ -582,6 +583,9 @@ export function PainelDePropriedades() {
           onChange={(e) => setFiltro(e.currentTarget.value)}
         />
         <Divider />
+        <AvisoDoGuardado
+          partes={[elemento.preservado, 'preservadoDoComponente' in elemento ? elemento.preservadoDoComponente : undefined]}
+        />
       </Stack>
       <ScrollArea style={{ flex: 1 }} px="sm" pb="sm">
         <Stack gap={6}>{visiveis.map((l) => l.no)}</Stack>

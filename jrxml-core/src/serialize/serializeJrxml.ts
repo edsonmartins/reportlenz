@@ -14,7 +14,7 @@ import type { DataContract, FieldDecl } from '../model/contract.js';
 import type { BarcodeElement, ColunaDeTabela, Element, FrameElement, ImageElement, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { PROPRIEDADE_DATASOURCE } from '../model/datasource.js';
-import type { Pen } from '../model/primitives.js';
+import type { NoXml, Pen, Preservado } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
 import type { Style, StyleProps } from '../model/styles.js';
 import { javaClassFromScalarType } from '../parse/javaTypes.js';
@@ -67,6 +67,43 @@ function attrs(pairs: Array<[string, string | number | boolean | undefined]>): s
 }
 
 // ---------------------------------------------------------------------------
+// O que o modelo não conhece (REP-10)
+
+type Pares = Array<[string, string | number | boolean | undefined]>;
+
+/**
+ * Pares do modelo seguidos dos atributos guardados. Quando o modelo emite um atributo com o mesmo
+ * nome, o dele vence e o guardado sai.
+ */
+function comGuardados(pares: Pares, p: Preservado | undefined): Pares {
+  const guardados = Object.entries(p?.atributos ?? {});
+  if (guardados.length === 0) return pares;
+  const doModelo = new Set(pares.filter(([, v]) => v !== undefined).map(([k]) => k));
+  return [...pares, ...guardados.filter(([k]) => !doModelo.has(k))];
+}
+
+function temFilhosGuardados(p: Preservado | undefined): boolean {
+  return (p?.filhos?.length ?? 0) > 0;
+}
+
+function writeNo(w: Writer, no: NoXml): void {
+  const open = `<${no.tag}${attrs(Object.entries(no.atributos ?? {}))}`;
+  const filhos = no.filhos ?? [];
+  if (filhos.length === 0) {
+    w.line(no.texto === undefined ? `${open}/>` : `${open}>${cdata(no.texto)}</${no.tag}>`);
+    return;
+  }
+  w.block(`${open}>`, `</${no.tag}>`, () => {
+    if (no.texto !== undefined) w.line(cdata(no.texto));
+    for (const filho of filhos) writeNo(w, filho);
+  });
+}
+
+function writeGuardados(w: Writer, p: Preservado | undefined): void {
+  for (const no of p?.filhos ?? []) writeNo(w, no);
+}
+
+// ---------------------------------------------------------------------------
 // Estilo
 
 /** Atributos de StyleProps na ordem de emissão dos samples 7. */
@@ -89,23 +126,30 @@ function styleAttrs(s: StyleProps | undefined): Array<[string, string | number |
 }
 
 function writeStyle(w: Writer, style: Style): void {
-  const open = `<style${attrs([
-    ['name', style.name],
-    ['default', style.isDefault],
-    ['style', style.parentStyleRef],
-    ...styleAttrs(style),
-  ])}`;
+  const open = `<style${attrs(
+    comGuardados(
+      [
+        ['name', style.name],
+        ['default', style.isDefault],
+        ['style', style.parentStyleRef],
+        ...styleAttrs(style),
+      ],
+      style.preservado,
+    ),
+  )}`;
   const conditionals = style.conditionalStyles ?? [];
-  if (conditionals.length === 0) {
+  if (conditionals.length === 0 && !temFilhosGuardados(style.preservado)) {
     w.line(`${open}/>`);
     return;
   }
   w.block(`${open}>`, '</style>', () => {
     for (const cs of conditionals) {
-      w.block(`<conditionalStyle${attrs(styleAttrs(cs.style))}>`, '</conditionalStyle>', () => {
+      w.block(`<conditionalStyle${attrs(comGuardados(styleAttrs(cs.style), cs.preservado))}>`, '</conditionalStyle>', () => {
         w.line(`<conditionExpression>${cdata(cs.conditionExpression)}</conditionExpression>`);
+        writeGuardados(w, cs.preservado);
       });
     }
+    writeGuardados(w, style.preservado);
   });
 }
 
@@ -135,11 +179,16 @@ function writeContract(w: Writer, contract: DataContract, campoDatasource?: stri
   }
 
   for (const p of contract.parameters) {
-    const open = `<parameter${attrs([
-      ['name', p.name],
-      ['class', javaClassFromScalarType(p.type)],
-    ])}`;
-    if (p.description === undefined && p.defaultValueExpression === undefined) {
+    const open = `<parameter${attrs(
+      comGuardados(
+        [
+          ['name', p.name],
+          ['class', javaClassFromScalarType(p.type)],
+        ],
+        p.preservado,
+      ),
+    )}`;
+    if (p.description === undefined && p.defaultValueExpression === undefined && !temFilhosGuardados(p.preservado)) {
       w.line(`${open}/>`);
       continue;
     }
@@ -148,6 +197,7 @@ function writeContract(w: Writer, contract: DataContract, campoDatasource?: stri
       if (p.defaultValueExpression !== undefined) {
         w.line(`<defaultValueExpression>${cdata(p.defaultValueExpression)}</defaultValueExpression>`);
       }
+      writeGuardados(w, p.preservado);
     });
   }
 
@@ -163,14 +213,19 @@ function writeContract(w: Writer, contract: DataContract, campoDatasource?: stri
   }
 
   for (const v of contract.variables) {
-    const open = `<variable${attrs([
-      ['name', v.name],
-      ['resetType', v.resetType],
-      ['resetGroup', v.resetGroup],
-      ['calculation', v.calculation === 'Nothing' ? undefined : v.calculation],
-      ['class', javaClassFromScalarType(v.type)],
-    ])}`;
-    if (v.expression === undefined && v.initialValueExpression === undefined) {
+    const open = `<variable${attrs(
+      comGuardados(
+        [
+          ['name', v.name],
+          ['resetType', v.resetType],
+          ['resetGroup', v.resetGroup],
+          ['calculation', v.calculation === 'Nothing' ? undefined : v.calculation],
+          ['class', javaClassFromScalarType(v.type)],
+        ],
+        v.preservado,
+      ),
+    )}`;
+    if (v.expression === undefined && v.initialValueExpression === undefined && !temFilhosGuardados(v.preservado)) {
       w.line(`${open}/>`);
       continue;
     }
@@ -179,30 +234,39 @@ function writeContract(w: Writer, contract: DataContract, campoDatasource?: stri
       if (v.initialValueExpression !== undefined) {
         w.line(`<initialValueExpression>${cdata(v.initialValueExpression)}</initialValueExpression>`);
       }
+      writeGuardados(w, v.preservado);
     });
   }
 }
 
 function writeFieldDecl(w: Writer, f: FieldDecl): void {
-  const open = `<field${attrs([
-    ['name', f.name],
-    ['class', fieldJavaClass(f)],
-  ])}`;
-  if (f.description === undefined) {
+  const open = `<field${attrs(
+    comGuardados(
+      [
+        ['name', f.name],
+        ['class', fieldJavaClass(f)],
+      ],
+      f.preservado,
+    ),
+  )}`;
+  if (f.description === undefined && !temFilhosGuardados(f.preservado)) {
     w.line(`${open}/>`);
     return;
   }
   w.block(`${open}>`, '</field>', () => {
-    w.line(`<description>${cdata(f.description ?? '')}</description>`);
+    if (f.description !== undefined) w.line(`<description>${cdata(f.description)}</description>`);
+    writeGuardados(w, f.preservado);
   });
 }
 
 // ---------------------------------------------------------------------------
 // Elementos
 
-/** Atributos comuns de `<element>`: kind, posição, estilo e referência. */
-function elementOpenAttrs(el: Element, kind: string): string {
-  return attrs([
+/** Atributos de `<element>`: kind, posição, estilo, referência, os do kind (`extra`) e os guardados. */
+function elementOpenAttrs(el: Element, kind: string, extra: Pares = []): string {
+  return attrs(
+    comGuardados(
+      [
     ['kind', kind],
     ['key', el.key],
     ['x', el.bounds.x],
@@ -211,7 +275,11 @@ function elementOpenAttrs(el: Element, kind: string): string {
     ['height', el.bounds.height],
     ...styleAttrs(el.style),
     ['style', el.styleRef],
-  ]);
+    ...extra,
+      ],
+      el.preservado,
+    ),
+  );
 }
 
 function writePen(w: Writer, pen: Pen | undefined): void {
@@ -223,57 +291,73 @@ function writePen(w: Writer, pen: Pen | undefined): void {
   ])}/>`);
 }
 
-function writePrintWhen(w: Writer, el: Element): void {
+/** Fecho comum do corpo de `<element>`: printWhen e os filhos guardados (REP-10). */
+function writeFimDoElemento(w: Writer, el: Element): void {
   if (el.printWhenExpression !== undefined) {
     w.line(`<printWhenExpression>${cdata(el.printWhenExpression)}</printWhenExpression>`);
   }
+  writeGuardados(w, el.preservado);
 }
 
 function writeTextField(w: Writer, el: TextField): void {
-  const open = `<element${elementOpenAttrs(el, 'textField')}${attrs([
+  const open = `<element${elementOpenAttrs(el, 'textField', [
     ['pattern', el.pattern],
     ['blankWhenNull', el.blankWhenNull],
     ['textAdjust', el.textAdjust],
   ])}>`;
   w.block(open, '</element>', () => {
     w.line(`<expression>${cdata(el.expression)}</expression>`);
-    writePrintWhen(w, el);
+    writeFimDoElemento(w, el);
   });
 }
 
 function writeImage(w: Writer, el: ImageElement): void {
-  const open = `<element${elementOpenAttrs(el, 'image')}${attrs([
+  const open = `<element${elementOpenAttrs(el, 'image', [
     ['scaleImage', el.scaleImage],
     ['onErrorType', el.onErrorType],
   ])}>`;
   w.block(open, '</element>', () => {
     w.line(`<expression>${cdata(el.expression)}</expression>`);
-    writePrintWhen(w, el);
+    writeFimDoElemento(w, el);
   });
 }
 
 function writeBarcode(w: Writer, el: BarcodeElement): void {
   w.block(`<element${elementOpenAttrs(el, 'component')}>`, '</element>', () => {
-    w.block(`<component${attrs([['kind', `barcode4j:${el.barcodeType}`], ['textPosition', el.textPosition]])}>`, '</component>', () => {
+    const componente = comGuardados(
+      [
+        ['kind', `barcode4j:${el.barcodeType}`],
+        ['textPosition', el.textPosition],
+      ],
+      el.preservadoDoComponente,
+    );
+    w.block(`<component${attrs(componente)}>`, '</component>', () => {
       w.line(`<codeExpression>${cdata(el.expression)}</codeExpression>`);
+      writeGuardados(w, el.preservadoDoComponente);
     });
-    writePrintWhen(w, el);
+    writeFimDoElemento(w, el);
   });
 }
 
 function writeTableCell(w: Writer, tag: string, cell: TableCell): void {
-  const open = `<${tag}${attrs([
-    ['height', cell.height],
-    ['style', cell.styleRef],
-  ])}>`;
+  const open = `<${tag}${attrs(
+    comGuardados(
+      [
+        ['height', cell.height],
+        ['style', cell.styleRef],
+      ],
+      cell.preservado,
+    ),
+  )}>`;
   w.block(open, `</${tag}>`, () => {
     for (const el of cell.elements) writeElement(w, el);
+    writeGuardados(w, cell.preservado);
   });
 }
 
 function writeTable(w: Writer, el: TableElement): void {
   w.block(`<element${elementOpenAttrs(el, 'component')}>`, '</element>', () => {
-    w.block('<component kind="table">', '</component>', () => {
+    w.block(`<component${attrs(comGuardados([['kind', 'table']], el.preservadoDoComponente))}>`, '</component>', () => {
       w.block(`<datasetRun${attrs([['subDataset', datasetNameFor(el.datasetField)]])}>`, '</datasetRun>', () => {
         w.line(
           `<dataSourceExpression>${cdata(
@@ -282,8 +366,9 @@ function writeTable(w: Writer, el: TableElement): void {
         );
       });
       writeColunas(w, el.columns);
+      writeGuardados(w, el.preservadoDoComponente);
     });
-    writePrintWhen(w, el);
+    writeFimDoElemento(w, el);
   });
 }
 
@@ -291,16 +376,20 @@ function writeTable(w: Writer, el: TableElement): void {
 function writeColunas(w: Writer, colunas: ColunaDeTabela[]): void {
   for (const col of colunas) {
     if (eGrupoDeColunas(col)) {
-      w.block(`<column${attrs([['kind', 'group'], ['width', col.width]])}>`, '</column>', () => {
+      const grupo = comGuardados([['kind', 'group'], ['width', col.width]], col.preservado);
+      w.block(`<column${attrs(grupo)}>`, '</column>', () => {
         writeTableCell(w, 'columnHeader', col.header);
         writeColunas(w, col.columns);
+        writeGuardados(w, col.preservado);
       });
       continue;
     }
-    w.block(`<column${attrs([['kind', 'single'], ['width', col.width]])}>`, '</column>', () => {
+    const simples = comGuardados([['kind', 'single'], ['width', col.width]], col.preservado);
+    w.block(`<column${attrs(simples)}>`, '</column>', () => {
       if (col.header) writeTableCell(w, 'columnHeader', col.header);
       writeTableCell(w, 'detailCell', col.detail);
       if (col.footer) writeTableCell(w, 'columnFooter', col.footer);
+      writeGuardados(w, col.preservado);
     });
   }
 }
@@ -316,14 +405,14 @@ function writeSubreport(w: Writer, el: SubreportElement): void {
         w.line(`<expression>${cdata(p.expression)}</expression>`);
       });
     }
-    writePrintWhen(w, el);
+    writeFimDoElemento(w, el);
   });
 }
 
 function writeFrame(w: Writer, el: FrameElement): void {
   w.block(`<element${elementOpenAttrs(el, 'frame')}>`, '</element>', () => {
     for (const inner of el.elements) writeElement(w, inner);
-    writePrintWhen(w, el);
+    writeFimDoElemento(w, el);
   });
 }
 
@@ -332,7 +421,7 @@ function writeElement(w: Writer, el: Element): void {
     case 'staticText':
       w.block(`<element${elementOpenAttrs(el, 'staticText')}>`, '</element>', () => {
         w.line(`<text>${cdata(el.text)}</text>`);
-        writePrintWhen(w, el);
+        writeFimDoElemento(w, el);
       });
       return;
     case 'textField':
@@ -377,14 +466,14 @@ function writeShape(
   extra: Array<[string, string | number | boolean | undefined]>,
   pen: Pen | undefined,
 ): void {
-  const open = `<element${elementOpenAttrs(el, kind)}${attrs(extra)}`;
-  if (!pen && el.printWhenExpression === undefined) {
+  const open = `<element${elementOpenAttrs(el, kind, extra)}`;
+  if (!pen && el.printWhenExpression === undefined && !temFilhosGuardados(el.preservado)) {
     w.line(`${open}/>`);
     return;
   }
   w.block(`${open}>`, '</element>', () => {
     writePen(w, pen);
-    writePrintWhen(w, el);
+    writeFimDoElemento(w, el);
   });
 }
 
@@ -399,11 +488,16 @@ function writeShape(
  * `groupHeader/groupFooter` envelopam `<band>`.
  */
 function writeBandAs(w: Writer, tag: string, band: Band): void {
-  const open = `<${tag}${attrs([
-    ['height', band.height],
-    ['splitType', band.splitType === 'Stretch' ? undefined : band.splitType],
-  ])}`;
-  if (band.elements.length === 0 && band.printWhenExpression === undefined) {
+  const open = `<${tag}${attrs(
+    comGuardados(
+      [
+        ['height', band.height],
+        ['splitType', band.splitType === 'Stretch' ? undefined : band.splitType],
+      ],
+      band.preservado,
+    ),
+  )}`;
+  if (band.elements.length === 0 && band.printWhenExpression === undefined && !temFilhosGuardados(band.preservado)) {
     w.line(`${open}/>`);
     return;
   }
@@ -412,6 +506,7 @@ function writeBandAs(w: Writer, tag: string, band: Band): void {
       w.line(`<printWhenExpression>${cdata(band.printWhenExpression)}</printWhenExpression>`);
     }
     for (const el of band.elements) writeElement(w, el);
+    writeGuardados(w, band.preservado);
   });
 }
 
@@ -421,7 +516,8 @@ function writeBandSection(w: Writer, tag: string, band: Band | undefined): void 
 }
 
 function writeGroup(w: Writer, group: Group): void {
-  w.block(`<group${attrs([['name', group.name], ['startNewPage', group.startNewPage]])}>`, '</group>', () => {
+  const open = `<group${attrs(comGuardados([['name', group.name], ['startNewPage', group.startNewPage]], group.preservado))}>`;
+  w.block(open, '</group>', () => {
     w.line(`<expression>${cdata(group.expression)}</expression>`);
     const { header, footer } = group;
     if (header) {
@@ -430,6 +526,7 @@ function writeGroup(w: Writer, group: Group): void {
     if (footer) {
       w.block('<groupFooter>', '</groupFooter>', () => writeBandAs(w, 'band', footer));
     }
+    writeGuardados(w, group.preservado);
   });
 }
 
@@ -444,7 +541,9 @@ export function serializeJrxml(t: ReportTemplate): string {
   const w = new Writer();
   const pf = t.pageFormat;
 
-  const rootOpen = `<jasperReport${attrs([
+  const rootOpen = `<jasperReport${attrs(
+    comGuardados(
+      [
     ['name', t.name],
     // JR 7.1: a Library emite dpi logo depois de name.
     ['dpi', pf.dpi],
@@ -461,7 +560,10 @@ export function serializeJrxml(t: ReportTemplate): string {
     ['rightMargin', pf.rightMargin],
     ['topMargin', pf.topMargin],
     ['bottomMargin', pf.bottomMargin],
-  ])}>`;
+      ],
+      t.preservado,
+    ),
+  )}>`;
 
   w.block(rootOpen, '</jasperReport>', () => {
     for (const [name, value] of Object.entries(t.properties)) {
@@ -483,6 +585,7 @@ export function serializeJrxml(t: ReportTemplate): string {
     writeBandSection(w, 'pageFooter', t.bands.pageFooter);
     writeBandSection(w, 'summary', t.bands.summary);
     writeBandSection(w, 'noData', t.bands.noData);
+    writeGuardados(w, t.preservado);
   });
 
   return `<?xml version="1.0" encoding="UTF-8"?>\n${w.toString()}`;

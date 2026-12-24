@@ -1,3 +1,5 @@
+import type { Preservado } from './primitives.js';
+
 /**
  * Contrato de dados (RFC-001 §3, RFC-002, ADR-003) — a materialização do
  * binding Push. `<field>/<parameter>/<variable>` são DECLARAÇÃO de contrato,
@@ -34,6 +36,8 @@ export interface FieldDecl {
   required?: boolean;
   /** Campos de cada item — presente somente quando `type === 'collection'`. */
   itemFields?: FieldDecl[];
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /**
@@ -47,6 +51,8 @@ export interface ParamDecl {
   required?: boolean;
   /** Expressão de valor default (sintaxe JasperReports). */
   defaultValueExpression?: string;
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** Cálculos de variável — enum completo do JRXML 7 (verificado nos samples 7.0.7). */
@@ -81,6 +87,8 @@ export interface VariableDecl {
   /** Nome do grupo de reset — exigido quando `resetType === 'Group'`. */
   resetGroup?: string;
   initialValueExpression?: string;
+  /** O que o JRXML trouxe e o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }
 
 /** Contrato de dados do template: o que o relatório ESPERA, não de onde vem. */

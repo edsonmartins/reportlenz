@@ -7,7 +7,7 @@
  */
 import type { BandSet } from './bands.js';
 import type { DataContract } from './contract.js';
-import type { PageFormat } from './primitives.js';
+import type { PageFormat, Preservado } from './primitives.js';
 import type { Style } from './styles.js';
 
 /** Documento JRXML como modelo de domínio. */
@@ -20,4 +20,6 @@ export interface ReportTemplate {
   /** O que o relatório espera do payload (Push) — nunca de onde vem (ADR-003). */
   dataContract: DataContract;
   bands: BandSet;
+  /** Atributos da raiz e seções que o modelo não conhece (REP-10). */
+  preservado?: Preservado;
 }

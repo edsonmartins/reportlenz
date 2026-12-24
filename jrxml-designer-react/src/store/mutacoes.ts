@@ -12,6 +12,7 @@ import type {
   Element,
   FieldDecl,
   PageFormat,
+  Preservado,
   ReportTemplate,
   Style,
   StyleProps,
@@ -205,6 +206,31 @@ export function removerElementos(caminhos: CaminhoDeElemento[]) {
 }
 
 /**
+ * A cópia não herda o `uuid` guardado do original (REP-10), nem o dos filhos: o Studio dá um novo a
+ * cada elemento colado, e a Library gera um para quem vem sem. Muta o clone recebido.
+ */
+function semUuidGuardado<T>(clone: T): T {
+  const visitar = (valor: unknown): void => {
+    if (Array.isArray(valor)) {
+      valor.forEach(visitar);
+      return;
+    }
+    if (typeof valor !== 'object' || valor === null) return;
+    const obj = valor as Record<string, unknown>;
+    for (const chave of ['preservado', 'preservadoDoComponente']) {
+      const p = obj[chave] as Preservado | undefined;
+      if (!p?.atributos || !('uuid' in p.atributos)) continue;
+      delete p.atributos.uuid;
+      if (Object.keys(p.atributos).length === 0) delete p.atributos;
+      if (Object.keys(p).length === 0) delete obj[chave];
+    }
+    Object.values(obj).forEach(visitar);
+  };
+  visitar(clone);
+  return clone;
+}
+
+/**
  * Paste (2.6): insere cópias na banda de ORIGEM com deslocamento, e devolve a
  * nova seleção (os elementos colados, no fim = na frente da pintura).
  */
@@ -217,7 +243,7 @@ export function colarElementos(
   let selecao: CaminhoDeElemento[] = [];
   const novoTemplate = comBanda(template, banda, (b) => {
     const copias = elementos.map((el) => ({
-      ...structuredClone(el),
+      ...semUuidGuardado(structuredClone(el)),
       bounds: clampNaBanda(
         { ...el.bounds, x: el.bounds.x + deslocamentoPt, y: el.bounds.y + deslocamentoPt },
         b,

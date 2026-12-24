@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- REP-10: JRXML no formato do Jaspersoft Studio 7, com dados fictícios (I-10). Traz de propósito
+     atributos e elementos que o modelo do jrxml-core não conhece; o round-trip tem de mantê-los.
+     O <dataset> e o <datasetRun> o serializer regenera (nome <campo>_ds, sem o que mais vier): o
+     fixture já os traz nessa forma, para a comparação na Library valer para todo o resto. -->
+<jasperReport name="pedido_studio" language="java" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" whenNoDataType="AllSectionsNoDetail" whenResourceMissingType="Empty" summaryWithPageHeaderAndFooter="true" uuid="5f0c2a9e-1b7d-4c3e-9a51-0d2e8f6b7c10">
+	<property name="com.jaspersoft.studio.data.defaultdataadapter" value="One Empty Record"/>
+	<property name="com.jaspersoft.studio.unit." value="pixel"/>
+	<import>java.text.NumberFormat</import>
+	<style name="Base" default="true" fontName="DejaVu Sans" fontSize="9" markup="styled" blankWhenNull="true">
+		<box>
+			<pen lineWidth="0.0"/>
+		</box>
+		<paragraph lineSpacing="Proportional" lineSpacingSize="1.1"/>
+	</style>
+	<style name="Destaque" style="Base" bold="true">
+		<conditionalStyle forecolor="#B00020">
+			<conditionExpression><![CDATA[$F{total}.signum() < 0]]></conditionExpression>
+			<box>
+				<pen lineWidth="1.0" lineColor="#B00020"/>
+			</box>
+		</conditionalStyle>
+	</style>
+	<dataset name="itens_ds">
+		<field name="descricao" class="java.lang.String"/>
+		<field name="valor" class="java.math.BigDecimal"/>
+	</dataset>
+	<parameter name="titulo" forPrompting="false" class="java.lang.String">
+		<property name="com.jaspersoft.studio.parameter.label" value="Título"/>
+		<defaultValueExpression><![CDATA["Pedido de exemplo"]]></defaultValueExpression>
+	</parameter>
+	<field name="cliente" class="java.lang.String">
+		<property name="com.jaspersoft.studio.field.label" value="Cliente"/>
+	</field>
+	<field name="total" class="java.math.BigDecimal"/>
+	<field name="codigo" class="java.lang.String"/>
+	<field name="itens" class="java.util.List"/>
+	<variable name="soma" incrementType="Report" calculation="Sum" class="java.math.BigDecimal">
+		<expression><![CDATA[$F{total}]]></expression>
+	</variable>
+	<group name="porCliente" keepTogether="true" reprintHeaderOnEachPage="true">
+		<expression><![CDATA[$F{cliente}]]></expression>
+		<groupHeader>
+			<band height="20">
+				<property name="com.jaspersoft.studio.layout" value="com.jaspersoft.studio.editor.layout.FreeLayout"/>
+				<element kind="textField" uuid="7a1e0f3b-5c2d-4e6f-8a9b-0c1d2e3f4a5b" x="0" y="0" width="555" height="20" style="Destaque" printRepeatedValues="false">
+					<expression><![CDATA[$F{cliente}]]></expression>
+				</element>
+			</band>
+		</groupHeader>
+	</group>
+	<title height="60" splitType="Prevent">
+		<element kind="textField" uuid="1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f" x="0" y="0" width="400" height="30" fontSize="16" bold="true" positionType="Float" stretchType="ElementGroupHeight" evaluationTime="Report" markup="styled" removeLineWhenBlank="true" hyperlinkType="Reference" hyperlinkTarget="Blank">
+			<expression><![CDATA[$P{titulo} + " — " + $V{soma}]]></expression>
+			<hyperlinkReferenceExpression><![CDATA["https://exemplo.invalid/pedidos?c=" + $F{codigo}]]></hyperlinkReferenceExpression>
+			<property name="com.jaspersoft.studio.unit.height" value="px"/>
+			<box padding="2">
+				<pen lineWidth="0.5"/>
+				<bottomPen lineWidth="1.0" lineColor="#333333"/>
+			</box>
+			<paragraph lineSpacing="Single"/>
+		</element>
+		<element kind="component" uuid="2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f6a" x="420" y="0" width="135" height="40">
+			<component kind="barcode4j:Code128" moduleWidth="1.0" textPosition="bottom">
+				<codeExpression><![CDATA[$F{codigo}]]></codeExpression>
+			</component>
+		</element>
+	</title>
+	<detail>
+		<band height="70">
+			<element kind="frame" uuid="3e4f5a6b-7c8d-4e9f-0a1b-2c3d4e5f6a7b" x="0" y="0" width="555" height="20" mode="Opaque" backcolor="#F2F2F2">
+				<box>
+					<pen lineWidth="0.25" lineColor="#999999"/>
+				</box>
+				<element kind="staticText" uuid="4f5a6b7c-8d9e-4f0a-1b2c-3d4e5f6a7b8c" x="4" y="2" width="200" height="16">
+					<text><![CDATA[Itens do pedido]]></text>
+				</element>
+			</element>
+			<element kind="component" uuid="5a6b7c8d-9e0f-4a1b-2c3d-4e5f6a7b8c9d" x="0" y="25" width="555" height="40">
+				<component kind="table">
+					<datasetRun subDataset="itens_ds">
+						<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($F{itens})]]></dataSourceExpression>
+					</datasetRun>
+					<column kind="single" uuid="7c8d9e0f-1a2b-4c3d-4e5f-6a7b8c9d0e1f" width="400">
+						<property name="com.jaspersoft.studio.components.table.model.column.name" value="Descrição"/>
+						<columnHeader height="20" rowSpan="1">
+							<box>
+								<pen lineWidth="0.5"/>
+							</box>
+							<element kind="staticText" x="0" y="0" width="400" height="20">
+								<text><![CDATA[Descrição]]></text>
+							</element>
+						</columnHeader>
+						<detailCell height="20">
+							<element kind="textField" x="0" y="0" width="400" height="20">
+								<expression><![CDATA[$F{descricao}]]></expression>
+							</element>
+						</detailCell>
+					</column>
+					<column kind="single" width="155">
+						<detailCell height="20">
+							<element kind="textField" x="0" y="0" width="155" height="20" pattern="#,##0.00" hTextAlign="Right">
+								<expression><![CDATA[$F{valor}]]></expression>
+							</element>
+						</detailCell>
+					</column>
+				</component>
+			</element>
+		</band>
+	</detail>
+	<pageFooter height="20">
+		<element kind="textField" x="455" y="0" width="100" height="20" hTextAlign="Right" evaluationTime="Report">
+			<expression><![CDATA["Página " + $V{PAGE_NUMBER}]]></expression>
+		</element>
+	</pageFooter>
+	<lastPageFooter height="20">
+		<element kind="staticText" x="0" y="0" width="300" height="20" italic="true">
+			<text><![CDATA[Fim do pedido]]></text>
+		</element>
+	</lastPageFooter>
+</jasperReport>

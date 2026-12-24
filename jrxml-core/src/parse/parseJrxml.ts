@@ -16,7 +16,7 @@ import type { Band, BandSet, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl, ParamDecl, VariableCalculation, VariableDecl, VariableResetType } from '../model/contract.js';
 import type { BarcodeType, ColunaDeTabela, Element, StaticText, SubreportParameter, TableCell, TextField, TextPosition } from '../model/elements.js';
 import { BARCODES_LINEARES } from '../model/elements.js';
-import type { Bounds, PageFormat, Pen } from '../model/primitives.js';
+import type { Bounds, NoXml, PageFormat, Pen, Preservado } from '../model/primitives.js';
 import type { ReportTemplate } from '../model/report.js';
 import type { ConditionalStyle, Style, StyleProps } from '../model/styles.js';
 import { fieldTypeFromJavaClass, scalarTypeFromJavaClass } from './javaTypes.js';
@@ -123,6 +123,70 @@ function oneOf<T extends string>(
 /** Espalha `{ [key]: value }` apenas quando definido (exactOptionalPropertyTypes). */
 function opt<K extends string, V>(key: K, value: V | undefined): Partial<Record<K, V>> {
   return value === undefined ? {} : ({ [key]: value } as Record<K, V>);
+}
+
+// ---------------------------------------------------------------------------
+// O que o modelo não conhece (REP-10): guardado no nó, devolvido pelo serializer
+
+/** Atributos de `StyleProps` no XML (estilo, condicional e elemento). */
+const ATRIBUTOS_DE_ESTILO = [
+  'mode',
+  'forecolor',
+  'backcolor',
+  'fontName',
+  'fontSize',
+  'bold',
+  'italic',
+  'underline',
+  'strikeThrough',
+  'hTextAlign',
+  'vTextAlign',
+  'rotation',
+] as const;
+
+function paraNos(tag: string, valor: unknown): NoXml[] {
+  return (Array.isArray(valor) ? valor : [valor]).map((v) => paraNo(tag, v));
+}
+
+function paraNo(tag: string, valor: unknown): NoXml {
+  if (typeof valor !== 'object' || valor === null) {
+    // Com parseTagValue desligado o parser só entrega texto aqui; o resto vira nó vazio.
+    return typeof valor === 'string' && valor !== '' ? { tag, texto: valor } : { tag };
+  }
+  const resto = preservar(valor as XmlNode, [], []);
+  const texto = text(valor as XmlNode);
+  return {
+    tag,
+    ...opt('atributos', resto?.atributos),
+    ...(texto !== undefined && texto !== '' ? { texto } : {}),
+    ...opt('filhos', resto?.filhos),
+  };
+}
+
+/**
+ * Atributos e filhos de `node` fora das listas do que o parse lê. As listas precisam bater com o
+ * que o serializer emite para o nó: o que ficar fora delas volta duas vezes (o serializer ignora o
+ * guardado quando emite o mesmo atributo, mas não um filho repetido).
+ */
+function preservar(
+  node: XmlNode,
+  atributosConhecidos: readonly string[],
+  filhosConhecidos: readonly string[],
+): Preservado | undefined {
+  const atributos: Record<string, string> = {};
+  const filhos: NoXml[] = [];
+  for (const [chave, valor] of Object.entries(node)) {
+    if (chave === '#text') continue;
+    if (chave.startsWith('@_')) {
+      const nome = chave.slice(2);
+      if (!atributosConhecidos.includes(nome) && typeof valor === 'string') atributos[nome] = valor;
+      continue;
+    }
+    if (!filhosConhecidos.includes(chave)) filhos.push(...paraNos(chave, valor));
+  }
+  const temAtributos = Object.keys(atributos).length > 0;
+  if (!temAtributos && filhos.length === 0) return undefined;
+  return { ...(temAtributos ? { atributos } : {}), ...(filhos.length > 0 ? { filhos } : {}) };
 }
 
 // ---------------------------------------------------------------------------
@@ -238,6 +302,7 @@ function parseStyle(ctx: Ctx, node: XmlNode, path: string): Style | undefined {
     ...opt('parentStyleRef', attr(node, 'style')),
     ...opt('isDefault', boolAttr(node, 'default')),
     ...(conditionalStyles.length > 0 ? { conditionalStyles } : {}),
+    ...opt('preservado', preservar(node, ['name', 'style', 'default', ...ATRIBUTOS_DE_ESTILO], ['conditionalStyle'])),
   };
 }
 
@@ -246,7 +311,11 @@ function parseConditionalStyle(ctx: Ctx, node: XmlNode, path: string): Condition
   if (conditionExpression === undefined) {
     err(ctx, 'INVALID_ATTRIBUTE', 'conditionalStyle sem <conditionExpression>', path);
   }
-  return { conditionExpression: conditionExpression ?? '', style: parseStyleProps(ctx, node, path) };
+  return {
+    conditionExpression: conditionExpression ?? '',
+    style: parseStyleProps(ctx, node, path),
+    ...opt('preservado', preservar(node, ATRIBUTOS_DE_ESTILO, ['conditionExpression'])),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -267,7 +336,12 @@ function parseFieldDecl(ctx: Ctx, node: XmlNode, path: string): FieldDecl | unde
     err(ctx, 'UNSUPPORTED_TYPE', `classe Java sem mapeamento no contrato: "${javaClass}"`, path);
     return undefined;
   }
-  return { name, type, ...opt('description', text(child(node, 'description'))) };
+  return {
+    name,
+    type,
+    ...opt('description', text(child(node, 'description'))),
+    ...opt('preservado', preservar(node, ['name', 'class'], ['description'])),
+  };
 }
 
 /** `<dataset name>`: no ReportLenz declara os campos dos ITENS de uma coleção. */
@@ -315,6 +389,7 @@ function parseContract(ctx: Ctx, root: XmlNode): DataContract {
       type,
       ...opt('description', text(child(node, 'description'))),
       ...opt('defaultValueExpression', text(child(node, 'defaultValueExpression'))),
+      ...opt('preservado', preservar(node, ['name', 'class'], ['description', 'defaultValueExpression'])),
     });
   }
 
@@ -343,6 +418,10 @@ function parseContract(ctx: Ctx, root: XmlNode): DataContract {
       ...opt('resetType', resetType),
       ...opt('resetGroup', attr(node, 'resetGroup')),
       ...opt('initialValueExpression', text(child(node, 'initialValueExpression'))),
+      ...opt(
+        'preservado',
+        preservar(node, ['name', 'class', 'calculation', 'resetType', 'resetGroup'], ['expression', 'initialValueExpression']),
+      ),
     });
   }
 
@@ -387,7 +466,35 @@ function parseElementBase(ctx: Ctx, node: XmlNode, path: string) {
   };
 }
 
+/** Atributos que `parseElementBase` lê, comuns a todo `<element>`. */
+const ATRIBUTOS_DA_BASE = ['kind', 'key', 'x', 'y', 'width', 'height', 'style', ...ATRIBUTOS_DE_ESTILO] as const;
+
+/** O que cada kind lê além da base (e do `<printWhenExpression>`); o resto é guardado (REP-10). */
+const CONHECIDOS_POR_KIND: Record<string, { atributos: readonly string[]; filhos: readonly string[] }> = {
+  staticText: { atributos: [], filhos: ['text'] },
+  textField: { atributos: ['pattern', 'blankWhenNull', 'textAdjust'], filhos: ['expression'] },
+  line: { atributos: ['direction'], filhos: ['pen'] },
+  rectangle: { atributos: ['radius'], filhos: ['pen'] },
+  ellipse: { atributos: [], filhos: ['pen'] },
+  image: { atributos: ['scaleImage', 'onErrorType'], filhos: ['expression'] },
+  frame: { atributos: [], filhos: ['element'] },
+  component: { atributos: [], filhos: ['component'] },
+  subreport: { atributos: [], filhos: ['expression', 'dataSourceExpression', 'parameter', 'returnValue'] },
+};
+
 function parseElement(ctx: Ctx, node: XmlNode, path: string): Element | undefined {
+  const el = parseElementDoKind(ctx, node, path);
+  const conhecidos = CONHECIDOS_POR_KIND[attr(node, 'kind') ?? ''];
+  if (!el || !conhecidos) return el;
+  const preservado = preservar(
+    node,
+    [...ATRIBUTOS_DA_BASE, ...conhecidos.atributos],
+    ['printWhenExpression', ...conhecidos.filhos],
+  );
+  return preservado ? { ...el, preservado } : el;
+}
+
+function parseElementDoKind(ctx: Ctx, node: XmlNode, path: string): Element | undefined {
   const kind = attr(node, 'kind');
   switch (kind) {
     case 'staticText': {
@@ -508,6 +615,7 @@ function parseComponent(ctx: Ctx, node: XmlNode, path: string): Element | undefi
       barcodeType,
       expression: expression ?? '',
       ...(textPosition !== undefined ? { textPosition } : {}),
+      ...opt('preservadoDoComponente', preservar(component, ['kind', 'textPosition'], ['codeExpression'])),
     };
   }
 
@@ -557,7 +665,13 @@ function parseTable(ctx: Ctx, node: XmlNode, component: XmlNode, path: string): 
 
   const columns = parseColunas(ctx, component, componentPath);
 
-  return { kind: 'table', ...parseElementBase(ctx, node, path), datasetField, columns };
+  return {
+    kind: 'table',
+    ...parseElementBase(ctx, node, path),
+    datasetField,
+    columns,
+    ...opt('preservadoDoComponente', preservar(component, ['kind'], ['datasetRun', 'column'])),
+  };
 }
 
 /** Colunas de tabela: `single` ou `group` (merge de cabeçalho), recursivo. */
@@ -582,6 +696,7 @@ function parseColunas(ctx: Ctx, pai: XmlNode, paiPath: string): ColunaDeTabela[]
         width,
         header: parseTableCell(ctx, headerCell, `${colPath}/columnHeader`),
         columns: parseColunas(ctx, col, colPath),
+        ...opt('preservado', preservar(col, ['kind', 'width'], ['columnHeader', 'column'])),
       });
       continue;
     }
@@ -602,6 +717,7 @@ function parseColunas(ctx: Ctx, pai: XmlNode, paiPath: string): ColunaDeTabela[]
       ...opt('header', headerCell ? parseTableCell(ctx, headerCell, `${colPath}/columnHeader`) : undefined),
       detail: parseTableCell(ctx, detailCell, `${colPath}/detailCell`),
       ...opt('footer', footerCell ? parseTableCell(ctx, footerCell, `${colPath}/columnFooter`) : undefined),
+      ...opt('preservado', preservar(col, ['kind', 'width'], ['columnHeader', 'detailCell', 'columnFooter'])),
     });
   }
   return columns;
@@ -616,6 +732,7 @@ function parseTableCell(ctx: Ctx, node: XmlNode, path: string): TableCell {
     height: height ?? 0,
     ...opt('styleRef', attr(node, 'style')),
     elements: parseElements(ctx, node, path),
+    ...opt('preservado', preservar(node, ['height', 'style'], ['element'])),
   };
 }
 
@@ -675,6 +792,7 @@ function parseBand(ctx: Ctx, node: XmlNode, path: string): Band {
     splitType: oneOf(ctx, attr(node, 'splitType'), SPLIT_TYPES, 'splitType', path) ?? 'Stretch',
     elements: parseElements(ctx, node, path),
     ...opt('printWhenExpression', text(child(node, 'printWhenExpression'))),
+    ...opt('preservado', preservar(node, ['height', 'splitType'], ['element', 'printWhenExpression'])),
   };
 }
 
@@ -717,6 +835,7 @@ function parseGroups(ctx: Ctx, root: XmlNode): Group[] {
       ...opt('header', headerBand ? parseBand(ctx, headerBand, `${path}/groupHeader/band[0]`) : undefined),
       ...opt('footer', footerBand ? parseBand(ctx, footerBand, `${path}/groupFooter/band[0]`) : undefined),
       ...opt('startNewPage', boolAttr(node, 'startNewPage')),
+      ...opt('preservado', preservar(node, ['name', 'startNewPage'], ['expression', 'groupHeader', 'groupFooter'])),
     });
   }
   return out;
@@ -762,6 +881,51 @@ function parsePageFormat(ctx: Ctx, root: XmlNode): PageFormat {
     ...opt('dpi', numAttr(ctx, root, 'dpi', path)),
   };
 }
+
+/**
+ * Atributos da raiz que o modelo lê. O `whenNoDataType` fica de fora de propósito: o serializer o
+ * deriva da banda noData, e sem ela o valor do original (ex.: `AllSectionsNoDetail`) volta guardado.
+ */
+const ATRIBUTOS_DA_RAIZ = [
+  'name',
+  'dpi',
+  'columnCount',
+  'pageWidth',
+  'pageHeight',
+  'orientation',
+  'columnWidth',
+  'columnSpacing',
+  'printOrder',
+  'leftMargin',
+  'rightMargin',
+  'topMargin',
+  'bottomMargin',
+] as const;
+
+/** Com banda noData, `whenNoDataType="NoDataSection"` é o que o serializer deriva: não precisa ser guardado. */
+function atributosDaRaiz(root: XmlNode): readonly string[] {
+  const derivado = child(root, 'noData') !== undefined && attr(root, 'whenNoDataType') === 'NoDataSection';
+  return derivado ? [...ATRIBUTOS_DA_RAIZ, 'whenNoDataType'] : ATRIBUTOS_DA_RAIZ;
+}
+
+const FILHOS_DA_RAIZ = [
+  'property',
+  'style',
+  'dataset',
+  'parameter',
+  'field',
+  'variable',
+  'group',
+  'background',
+  'title',
+  'pageHeader',
+  'columnHeader',
+  'detail',
+  'columnFooter',
+  'pageFooter',
+  'summary',
+  'noData',
+] as const;
 
 function parseProperties(root: XmlNode): Record<string, string> {
   const out: Record<string, string> = {};
@@ -844,6 +1008,7 @@ export function parseJrxml(xml: string): Result<ReportTemplate, ParseError[]> {
     styles,
     dataContract,
     bands: parseBandSet(ctx, root),
+    ...opt('preservado', preservar(root, atributosDaRaiz(root), FILHOS_DA_RAIZ)),
   };
 
   if (ctx.errors.length > 0) return { ok: false, errors: ctx.errors };

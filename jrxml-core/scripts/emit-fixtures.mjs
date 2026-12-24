@@ -4,10 +4,18 @@
  * CI, prova do critério "record(s) Java compiláveis" da RFC-002 §7).
  * Requer `pnpm build` antes (importa de dist/).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CENARIOS, REFERENCE_TEMPLATES, buildInputSchema, extractContract, genJavaRecord, serializeJrxml } from '../dist/index.js';
+import {
+  CENARIOS,
+  REFERENCE_TEMPLATES,
+  buildInputSchema,
+  extractContract,
+  genJavaRecord,
+  parseJrxml,
+  serializeJrxml,
+} from '../dist/index.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = resolve(here, '../../tools/jr7-harness/fixtures');
@@ -39,4 +47,17 @@ for (const [name, template] of Object.entries(REFERENCE_TEMPLATES)) {
   const fileCenarios = join(outDir, `${name}.cenarios.json`);
   writeFileSync(fileCenarios, JSON.stringify(CENARIOS[name] ?? [], null, 2), 'utf8');
   console.log(`emitido: ${fileCenarios}`);
+}
+
+// REP-10: um JRXML do Studio e o mesmo depois de parse → serialize, lado a lado. O harness confere
+// que a Library aceita os dois; o PreservadoDoStudioTest do render-service, que ela lê a mesma coisa.
+const outDirStudio = resolve(here, '../../tools/jr7-harness/fixtures-studio');
+mkdirSync(outDirStudio, { recursive: true });
+const studio = readFileSync(resolve(here, '../test/fixtures/studio-preservado.jrxml'), 'utf8');
+const lido = parseJrxml(studio);
+if (!lido.ok) throw new Error(`fixture do Studio não passou no parse: ${JSON.stringify(lido.errors)}`);
+for (const [nome, xml] of [['studio_original', studio], ['studio_preservado', serializeJrxml(lido.value)]]) {
+  const file = join(outDirStudio, `${nome}.jrxml`);
+  writeFileSync(file, xml, 'utf8');
+  console.log(`emitido: ${file}`);
 }
