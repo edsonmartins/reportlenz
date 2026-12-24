@@ -43,6 +43,14 @@ Verificação na JasperReports Library 7.0.7:
    Os cenários passam a exigir que o número cru **não** apareça no PDF: o texto sob as barras sumiu, não
    apenas foi deslocado.
 
+### Emenda (REP-22, 2026-12-24)
+
+O subconjunto ganhou UPC-A, UPC-E, Codabar, EAN-128 e as postais Royal Mail, USPS Intelligent Mail e
+POSTNET. As sete herdam o `textPosition` do `Barcode4jComponent` e entram na lista das **lineares**
+(`BARCODES_LINEARES`); as postais são de 4 estados, mas também de uma dimensão. O `SimbologiasTest`
+prova as sete com `textPosition="bottom"` no fill restrito. A regra de recusa segue só para QRCode,
+DataMatrix e PDF417.
+
 ## Alternativas consideradas
 
 - **Encolher a fonte ou alargar o quadro do DANFE.** O texto continuaria redundante com a chave

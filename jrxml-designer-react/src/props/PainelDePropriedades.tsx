@@ -26,6 +26,7 @@ import {
 import type {
   Avaliacao,
   BarcodeElement,
+  BarcodeType,
   Element,
   EvaluationTime,
   PositionType,
@@ -34,7 +35,7 @@ import type {
   SubreportReturnValue,
   VariableCalculation,
 } from '@archbase/reportlenz-jrxml-core';
-import { BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
+import { BARCODES, BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { ExpressionEditor } from '../expression/ExpressionEditor';
@@ -76,6 +77,25 @@ const CALCULOS_DO_RETORNO: Array<{ value: VariableCalculation; label: string }> 
   { value: 'System', label: 'Sistema' },
   { value: 'First', label: 'Primeiro' },
 ];
+
+/** Nomes legíveis das simbologias (REP-22 trouxe UPC, Codabar, EAN-128 e as postais). */
+const ROTULOS_DE_BARCODE: Record<BarcodeType, string> = {
+  Code128: 'Code 128',
+  Code39: 'Code 39',
+  EAN13: 'EAN-13',
+  EAN8: 'EAN-8',
+  Interleaved2Of5: 'Interleaved 2 of 5 (ITF)',
+  UPCA: 'UPC-A',
+  UPCE: 'UPC-E',
+  Codabar: 'Codabar',
+  EAN128: 'EAN-128 (GS1-128)',
+  RoyalMailCustomer: 'Royal Mail (postal UK)',
+  USPSIntelligentMail: 'USPS Intelligent Mail',
+  POSTNET: 'POSTNET (postal EUA)',
+  QRCode: 'QR Code',
+  DataMatrix: 'DataMatrix',
+  PDF417: 'PDF417',
+};
 
 /** `positionType` do JR 7 (REP-12): o que acontece quando algo acima estica. */
 const POSICOES: Array<{ value: PositionType; label: string }> = [
@@ -665,7 +685,7 @@ export function PainelDePropriedades() {
               <Select
                 size="xs"
                 aria-label="Tipo de barcode"
-                data={['Code128', 'Code39', 'EAN13', 'EAN8', 'Interleaved2Of5', 'QRCode', 'DataMatrix', 'PDF417']}
+                data={BARCODES.map((b) => ({ value: b, label: ROTULOS_DE_BARCODE[b] }))}
                 value={elemento.barcodeType}
                 onChange={(v) => {
                   if (!v) return;

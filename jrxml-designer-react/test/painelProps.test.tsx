@@ -167,10 +167,27 @@ describe('jrxml-designer-react · painel de propriedades (3.1-3.3)', () => {
     selecionar(`el-pageHeader/${indice}`);
 
     fireEvent.click(entrada('prop-barcodeType'));
-    fireEvent.click(screen.getByRole('option', { name: 'QRCode' }));
+    fireEvent.click(screen.getByRole('option', { name: 'QR Code' }));
     const barcode = useDocumentoStore.getState().template!.bands.pageHeader!.elements[indice] as BarcodeElement;
     expect(barcode.barcodeType).toBe('QRCode');
     expect('textPosition' in barcode).toBe(false);
     expect(screen.queryByTestId('prop-textPosition')).not.toBeInTheDocument();
+  });
+
+  it('REP-22: trocar para UPC-A (linear) mantém o texto legível e o canvas mostra o tipo', () => {
+    useDocumentoStore.getState().novoDocumento(structuredClone(REFERENCIA_DANFE));
+    const indice = REFERENCIA_DANFE.bands.pageHeader!.elements.findIndex((e) => e.kind === 'barcode');
+    renderApp();
+    selecionar(`el-pageHeader/${indice}`);
+
+    fireEvent.click(entrada('prop-barcodeType'));
+    for (const rotulo of ['UPC-E', 'Codabar', 'EAN-128 (GS1-128)', 'Royal Mail (postal UK)', 'USPS Intelligent Mail', 'POSTNET (postal EUA)']) {
+      expect(screen.getByRole('option', { name: rotulo })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole('option', { name: 'UPC-A' }));
+    const barcode = useDocumentoStore.getState().template!.bands.pageHeader!.elements[indice] as BarcodeElement;
+    expect(barcode).toMatchObject({ barcodeType: 'UPCA', textPosition: 'none' });
+    expect(entrada('prop-textPosition')).toHaveValue('Sem texto');
+    expect(screen.getByTestId(`el-pageHeader/${indice}`)).toHaveTextContent('barcode UPCA · sem texto');
   });
 });

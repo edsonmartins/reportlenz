@@ -37,6 +37,16 @@ describe('jrxml-designer-react · dados de exemplo para códigos de barras', () 
 
     expect(valorDeCodigoDeBarras('Code39', 'cód.item', 0)).toMatch(/^[A-Z0-9 .$/+%-]+$/);
     expect(valorDeCodigoDeBarras('QRCode', 'qr', 0)).toBe('qr exemplo');
+
+    // REP-22: o índice 0 é exatamente a amostra provada no SimbologiasTest (render-service).
+    expect(valorDeCodigoDeBarras('UPCA', 'upc', 0)).toBe('03600029001');
+    expect(valorDeCodigoDeBarras('UPCE', 'upc', 0)).toBe('0425001');
+    expect(valorDeCodigoDeBarras('Codabar', 'cb', 0)).toBe('a1234001b');
+    expect(valorDeCodigoDeBarras('EAN128', 'gs1', 0)).toBe('10LOTE001');
+    expect(valorDeCodigoDeBarras('RoyalMailCustomer', 'rm', 0)).toBe('SN34RD001');
+    expect(valorDeCodigoDeBarras('USPSIntelligentMail', 'usps', 0)).toBe('01234567094987650010');
+    expect(valorDeCodigoDeBarras('POSTNET', 'cep', 0)).toBe('12001');
+    expect(valorDeCodigoDeBarras('UPCA', 'upc', 1)).toMatch(/^\d{11}$/);
   });
 
   it('etiqueta A4 de referência: $F{ean} (dentro da coleção) vira EAN13 válido nos 9 itens da grade', () => {
