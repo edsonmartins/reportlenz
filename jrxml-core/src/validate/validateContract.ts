@@ -206,6 +206,30 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
       checkColunas(ctx, el.columns, itemScope, path);
       return;
     }
+    case 'list': {
+      // REP-18: mesmas regras da tabela (Push por campo-coleção; escopo do item por dentro).
+      if (ctx.gradeAtiva) {
+        report(ctx, 'INVALID_ATTRIBUTE', 'list não é suportada com reportlenz.datasource.campo ativo (ADR-015, restrição V1)', path);
+        return;
+      }
+      const decl = ctx.contractFields.find((f) => f.name === el.datasetField);
+      if (!decl) {
+        report(ctx, 'EXPR_UNKNOWN_REF', `lista referencia campo-coleção $F{${el.datasetField}} não declarado no contrato`, path);
+      } else if (decl.type !== 'collection') {
+        report(ctx, 'INVALID_ATTRIBUTE', `lista exige campo do tipo collection; "${el.datasetField}" é "${decl.type}"`, path);
+      }
+      if (el.printOrder === 'Horizontal' && el.contentsWidth === undefined) {
+        report(ctx, 'INVALID_ATTRIBUTE', 'lista horizontal exige a largura de cada repetição (contentsWidth)', path);
+      }
+      const itemScope: Scope = {
+        fields: new Set((decl?.type === 'collection' ? decl.itemFields ?? [] : []).map((f) => f.name)),
+        parameters: BUILTIN_PARAMETERS,
+        variables: BUILTIN_VARIABLES,
+        grupos: new Set(),
+      };
+      el.elements.forEach((inner, i) => checkElement(ctx, inner, itemScope, `${path}/elements[${i}]`));
+      return;
+    }
   }
 }
 

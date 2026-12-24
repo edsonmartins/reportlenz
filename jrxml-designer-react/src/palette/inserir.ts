@@ -8,9 +8,9 @@
  * As expressões nascem com amostras literais VÁLIDAS — troque por `$F{...}`
  * no expression editor.
  */
-import type { Element, FieldDecl, TableElement } from '@archbase/reportlenz-jrxml-core';
+import type { Element, FieldDecl, ListElement, TableElement, TextField } from '@archbase/reportlenz-jrxml-core';
 import { mmParaPt } from '../canvas/geometria';
-import { colunaDoCampo } from '../store/mutacoes';
+import { colunaDoCampo, patternDoCampo } from '../store/mutacoes';
 
 export interface PresetDeElemento {
   grupo: 'básicos' | 'paginação' | 'barcode';
@@ -172,4 +172,48 @@ export function tabelaDaColecao(colecao: FieldDecl): TableElement {
   const columns = (colecao.itemFields ?? []).map(colunaDoCampo);
   const largura = columns.reduce((soma, c) => soma + c.width, 0);
   return { kind: 'table', bounds: { x: 0, y: 5, width: largura, height: 30 }, datasetField: colecao.name, columns };
+}
+
+const LARGURA_DO_CAMPO_NA_LISTA = 80;
+const ALTURA_DA_REPETICAO = 16;
+
+/** Campo do item dentro da lista (REP-18): `$F{campo}` na posição x da repetição. */
+function campoDaLista(campo: FieldDecl, x: number, altura: number): TextField {
+  const pattern = patternDoCampo(campo);
+  return {
+    kind: 'textField',
+    bounds: { x, y: 0, width: LARGURA_DO_CAMPO_NA_LISTA, height: altura },
+    expression: `$F{${campo.name}}`,
+    ...(pattern ? { pattern } : {}),
+  };
+}
+
+/**
+ * Lista para um campo-coleção do contrato (REP-18): um campo por item, lado a lado, numa repetição
+ * de 16 pt. A largura da repetição acompanha a do elemento, para o Horizontal já funcionar.
+ */
+export function listaDaColecao(colecao: FieldDecl): ListElement {
+  const elements = (colecao.itemFields ?? []).map((c, i) => campoDaLista(c, i * LARGURA_DO_CAMPO_NA_LISTA, ALTURA_DA_REPETICAO));
+  const largura = Math.max(LARGURA_DO_CAMPO_NA_LISTA, elements.length * LARGURA_DO_CAMPO_NA_LISTA);
+  return {
+    kind: 'list',
+    bounds: { x: 0, y: 5, width: largura, height: ALTURA_DA_REPETICAO },
+    datasetField: colecao.name,
+    contentsHeight: ALTURA_DA_REPETICAO,
+    contentsWidth: largura,
+    elements,
+  };
+}
+
+/** Acrescenta `$F{campo}` à direita do bloco repetido, alargando a repetição (e o elemento) se precisar. */
+export function comCampoNaLista(lista: ListElement, campo: FieldDecl): ListElement {
+  const x = lista.elements.reduce((fim, e) => Math.max(fim, e.bounds.x + e.bounds.width), 0);
+  const fim = x + LARGURA_DO_CAMPO_NA_LISTA;
+  const contentsWidth = Math.max(lista.contentsWidth ?? lista.bounds.width, fim);
+  return {
+    ...lista,
+    contentsWidth,
+    bounds: { ...lista.bounds, width: Math.max(lista.bounds.width, contentsWidth) },
+    elements: [...lista.elements, campoDaLista(campo, x, lista.contentsHeight)],
+  };
 }

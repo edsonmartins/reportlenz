@@ -30,6 +30,7 @@ export type {
   TextPosition,
   TableColumnGroup,
   TableElement,
+  ListElement,
   TextField,
 } from './elements.js';
 export { contarColunasFolha, eGrupoDeColunas } from './elements.js';

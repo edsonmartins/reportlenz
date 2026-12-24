@@ -681,8 +681,13 @@ function normalizarLarguras(colunas: ColunaDeTabela[]): ColunaDeTabela[] {
 
 /** 2.4: nova coluna LIGADA a um campo do item da coleção (header + $F{campo}). */
 /** Coluna de tabela para um campo do item: cabeçalho em negrito com o nome e o $F no detail. */
+/** Pattern padrão de um campo pelo tipo (decimal em milhar com 2 casas, data em dd/MM/yyyy). */
+export function patternDoCampo(campo: FieldDecl): string | undefined {
+  return campo.type === 'decimal' ? '#,##0.00' : campo.type === 'date' ? 'dd/MM/yyyy' : undefined;
+}
+
 export function colunaDoCampo(campo: FieldDecl): TableColumn {
-  const pattern = campo.type === 'decimal' ? '#,##0.00' : campo.type === 'date' ? 'dd/MM/yyyy' : undefined;
+  const pattern = patternDoCampo(campo);
   return {
     width: LARGURA_NOVA_COLUNA,
     header: {

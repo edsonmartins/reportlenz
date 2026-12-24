@@ -11,7 +11,7 @@
  */
 import type { Band, Group } from '../model/bands.js';
 import type { DataContract, FieldDecl } from '../model/contract.js';
-import type { BarcodeElement, ColunaDeTabela, Element, FrameElement, ImageElement, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
+import type { BarcodeElement, ColunaDeTabela, Element, FrameElement, ImageElement, ListElement, SubreportElement, TableCell, TableElement, TextField } from '../model/elements.js';
 import { eGrupoDeColunas } from '../model/elements.js';
 import { PROPRIEDADE_DATASOURCE } from '../model/datasource.js';
 import type { NoXml, Pen, Preservado } from '../model/primitives.js';
@@ -380,6 +380,42 @@ function writeTable(w: Writer, el: TableElement): void {
   });
 }
 
+/** Lista (REP-18), na ordem do `JRXmlWriter` da 7.1.1: `ignoreWidth` é filho, e `contents` traz width antes de height. */
+function writeList(w: Writer, el: ListElement): void {
+  w.block(`<element${elementOpenAttrs(el, 'component')}>`, '</element>', () => {
+    const componente = comGuardados(
+      [
+        ['kind', 'list'],
+        ['printOrder', el.printOrder],
+      ],
+      el.preservadoDoComponente,
+    );
+    w.block(`<component${attrs(componente)}>`, '</component>', () => {
+      if (el.ignoreWidth !== undefined) w.line(`<ignoreWidth>${el.ignoreWidth}</ignoreWidth>`);
+      w.block(`<datasetRun${attrs([['subDataset', datasetNameFor(el.datasetField)]])}>`, '</datasetRun>', () => {
+        w.line(
+          `<dataSourceExpression>${cdata(
+            `new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($F{${el.datasetField}})`,
+          )}</dataSourceExpression>`,
+        );
+      });
+      const conteudo = comGuardados(
+        [
+          ['width', el.contentsWidth],
+          ['height', el.contentsHeight],
+        ],
+        el.preservadoDoConteudo,
+      );
+      w.block(`<contents${attrs(conteudo)}>`, '</contents>', () => {
+        for (const inner of el.elements) writeElement(w, inner);
+        writeGuardados(w, el.preservadoDoConteudo);
+      });
+      writeGuardados(w, el.preservadoDoComponente);
+    });
+    writeFimDoElemento(w, el);
+  });
+}
+
 /** Colunas simples e grupos (merge de cabeçalho), recursivo — dialeto 7. */
 function writeColunas(w: Writer, colunas: ColunaDeTabela[]): void {
   for (const col of colunas) {
@@ -463,6 +499,9 @@ function writeElement(w: Writer, el: Element): void {
       return;
     case 'table':
       writeTable(w, el);
+      return;
+    case 'list':
+      writeList(w, el);
       return;
     case 'subreport':
       writeSubreport(w, el);

@@ -25,6 +25,7 @@ import type {
   ElementKind,
   EvaluationTime,
   ImageElement,
+  ListElement,
   Line,
   PositionType,
   StretchType,
@@ -81,7 +82,7 @@ export type DescricaoDePropriedade = TipoDePropriedade & {
  * Chaves fora do alcance da IA: o que o JRXML trouxe e o modelo não conhece (REP-10) não é
  * editável, nem pelo usuário nem pelo copiloto, e por isso não entra no catálogo.
  */
-type ForaDoCatalogo = 'preservado' | 'preservadoDoComponente';
+type ForaDoCatalogo = 'preservado' | 'preservadoDoComponente' | 'preservadoDoConteudo';
 
 /** Descritor exaustivo de uma interface: toda chave (inclusive opcional) descrita, fora as de `ForaDoCatalogo`. */
 export type Descritor<T> = { [P in Exclude<keyof T, ForaDoCatalogo>]-?: DescricaoDePropriedade };
@@ -454,6 +455,21 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
     regras: [
       'As células usam os itemFields da coleção pelo nome (ex.: $F{descricao}).',
       'Fora da tabela, nunca referencie item de coleção.',
+    ],
+  },
+  list: {
+    descricao: 'bloco livre que se repete por item de um campo collection do contrato (jr:list)',
+    propriedades: {
+      datasetField: { tipo: 'texto', descricao: 'nome do field collection que alimenta as repetições', obrigatoria: true },
+      contentsHeight: { tipo: 'numero', descricao: 'altura de cada repetição (pt)', obrigatoria: true },
+      contentsWidth: { tipo: 'numero', descricao: 'largura de cada repetição (pt); obrigatória no Horizontal' },
+      printOrder: enumProp(enumDe<Valor<ListElement['printOrder']>>({ Vertical: true, Horizontal: true }), 'Vertical (padrão) empilha; Horizontal põe lado a lado'),
+      ignoreWidth: { tipo: 'booleano', descricao: 'no Horizontal, usa a largura da página em vez da do elemento' },
+      elements: { tipo: 'lista', de: 'element', descricao: 'bloco repetido, com posição relativa à repetição', obrigatoria: true },
+    },
+    regras: [
+      'Os elementos de dentro usam os itemFields da coleção pelo nome (ex.: $F{descricao}), como na tabela.',
+      'contentsHeight cabe na altura do elemento; no Horizontal, informe contentsWidth.',
     ],
   },
 };

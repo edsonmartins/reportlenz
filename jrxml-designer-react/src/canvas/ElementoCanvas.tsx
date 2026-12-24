@@ -83,6 +83,13 @@ function conteudo(el: Element, zoom: number): ReactNode {
       return <Placeholder rotulo={`barcode ${el.barcodeType}${ROTULO_DO_TEXTO[el.textPosition ?? 'bottom']}`} zoom={zoom} />;
     case 'table':
       return <Placeholder rotulo={`tabela · $F{${el.datasetField}} · ${contarColunasFolha(el.columns)} col`} zoom={zoom} />;
+    case 'list':
+      return (
+        <Placeholder
+          rotulo={`lista · $F{${el.datasetField}} · ${el.elements.length} campo(s)${el.printOrder === 'Horizontal' ? ' · lado a lado' : ''}`}
+          zoom={zoom}
+        />
+      );
     case 'subreport':
       return <Placeholder rotulo={`subreport: ${el.templateExpression}`} zoom={zoom} />;
     case 'frame':

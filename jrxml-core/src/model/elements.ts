@@ -218,6 +218,31 @@ export interface TableElement extends ElementBase {
   preservadoDoComponente?: Preservado;
 }
 
+/**
+ * Lista (`<component kind="list">`, REP-18) em modo Push, como a tabela (ADR-003): o bloco
+ * `elements` se repete por item do campo-coleção `datasetField`, com layout livre. As expressões de
+ * dentro enxergam os `itemFields` da coleção.
+ */
+export interface ListElement extends ElementBase {
+  kind: 'list';
+  /** Nome do campo (coleção) do contrato que alimenta as repetições. */
+  datasetField: string;
+  /** Altura de cada repetição (`<contents height>`). */
+  contentsHeight: number;
+  /** Largura de cada repetição (`<contents width>`); o engine exige no Horizontal. */
+  contentsWidth?: number;
+  /** Ausente = Vertical (padrão do engine). Horizontal preenche lado a lado. */
+  printOrder?: 'Vertical' | 'Horizontal';
+  /** No Horizontal, ignora a largura do elemento e usa a da página. */
+  ignoreWidth?: boolean;
+  /** Bloco repetido; posições relativas à repetição. */
+  elements: Element[];
+  /** O que o `<component>` trouxe e o modelo não conhece (REP-10). */
+  preservadoDoComponente?: Preservado;
+  /** O que o `<contents>` trouxe e o modelo não conhece (REP-10). */
+  preservadoDoConteudo?: Preservado;
+}
+
 /** Coluna simples ou grupo (merge de cabeçalho — `column kind="group"` no JR7). */
 export type ColunaDeTabela = TableColumn | TableColumnGroup;
 
@@ -273,7 +298,8 @@ export type Element =
   | BarcodeElement
   | SubreportElement
   | FrameElement
-  | TableElement;
+  | TableElement
+  | ListElement;
 
 /** Discriminante de `Element` (`element.kind`). */
 export type ElementKind = Element['kind'];
