@@ -20,6 +20,7 @@ import type {
   Style,
   StretchType,
   StyleProps,
+  SubreportReturnValue,
   TableColumn,
   TableElement,
 } from '@archbase/reportlenz-jrxml-core';
@@ -862,5 +863,16 @@ export function definirLayout<K extends keyof LayoutDoElemento>(caminho: Caminho
       const copia = { ...el };
       delete copia[prop];
       return valor === undefined || valor === PADRAO_DO_LAYOUT[prop] ? copia : { ...copia, [prop]: valor };
+    });
+}
+
+/** Retornos do subreport (REP-15); lista vazia remove o atributo do modelo. */
+export function definirRetornosDoSubreport(caminho: CaminhoDeElemento, retornos: SubreportReturnValue[]) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) => {
+      if (el.kind !== 'subreport') return el;
+      const copia = { ...el };
+      delete copia.returnValues;
+      return retornos.length > 0 ? { ...copia, returnValues: retornos } : copia;
     });
 }

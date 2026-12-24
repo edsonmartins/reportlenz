@@ -15,7 +15,7 @@
  */
 import { sha256 } from '../hash/sha256.js';
 import type { Band, BandSet, FooterPosition, Group } from '../model/bands.js';
-import type { FieldDecl, ParamDecl, VariableDecl } from '../model/contract.js';
+import type { FieldDecl, ParamDecl, VariableCalculation, VariableDecl } from '../model/contract.js';
 import type {
   BreakElement,
   Avaliacao,
@@ -29,6 +29,7 @@ import type {
   PositionType,
   StretchType,
   SubreportParameter,
+  SubreportReturnValue,
   TableCell,
   TableColumn,
   TableColumnGroup,
@@ -48,6 +49,7 @@ export type NomeDeObjeto =
   | 'box'
   | 'conditionalStyle'
   | 'subreportParameter'
+  | 'subreportReturnValue'
   | 'tableColumn'
   | 'tableCell'
   | 'band'
@@ -194,9 +196,30 @@ const STYLE_DEF: Descritor<Omit<Style, keyof StyleProps>> = {
   conditionalStyles: { tipo: 'lista', de: 'conditionalStyle', descricao: 'variações condicionais' },
 };
 
+/** Cálculos do JR 7: de variável e de retorno de sub-relatório (REP-15). */
+const CALCULOS = enumDe<VariableCalculation>({
+  Nothing: true,
+  Count: true,
+  DistinctCount: true,
+  Sum: true,
+  Average: true,
+  Lowest: true,
+  Highest: true,
+  StandardDeviation: true,
+  Variance: true,
+  System: true,
+  First: true,
+});
+
 const SUBREPORT_PARAMETER: Descritor<SubreportParameter> = {
   name: { tipo: 'texto', descricao: 'parâmetro do sub-relatório', obrigatoria: true },
   expression: { tipo: 'expressao', descricao: 'valor repassado', obrigatoria: true },
+};
+
+const SUBREPORT_RETURN_VALUE: Descritor<SubreportReturnValue> = {
+  subreportVariable: { tipo: 'texto', descricao: 'variável do sub-relatório', obrigatoria: true },
+  toVariable: { tipo: 'texto', descricao: 'variável deste relatório que recebe o valor', obrigatoria: true },
+  calculation: enumProp(CALCULOS, 'como acumular a cada execução: Nothing (padrão) fica com o último; Sum soma'),
 };
 
 const TABLE_CELL: Descritor<TableCell> = {
@@ -284,19 +307,7 @@ const VARIABLE: Descritor<VariableDecl> = {
   name: { tipo: 'texto', descricao: 'nome da variável', obrigatoria: true },
   type: enumProp(ESCALAR, 'tipo'),
   calculation: enumProp(
-    enumDe<VariableDecl['calculation']>({
-      Nothing: true,
-      Count: true,
-      DistinctCount: true,
-      Sum: true,
-      Average: true,
-      Lowest: true,
-      Highest: true,
-      StandardDeviation: true,
-      Variance: true,
-      System: true,
-      First: true,
-    }),
+    CALCULOS,
     'cálculo',
   ),
   expression: { tipo: 'expressao', descricao: 'valor acumulado a cada registro' },
@@ -412,8 +423,16 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
       templateExpression: { tipo: 'expressao', descricao: 'literal "repo:<codename>" ou "repo:<codename>@n"', obrigatoria: true },
       dataSourceExpression: { tipo: 'expressao', descricao: 'coleção do payload que alimenta o sub-relatório' },
       parameters: { tipo: 'lista', de: 'subreportParameter', descricao: 'parâmetros repassados', obrigatoria: true },
+      returnValues: {
+        tipo: 'lista',
+        de: 'subreportReturnValue',
+        descricao: 'variáveis do sub-relatório devolvidas a variáveis deste relatório (ex.: um total)',
+      },
     },
-    regras: ['templateExpression é sempre o literal "repo:<codename>" de um template publicado, nunca $P/$F (ADR-020).'],
+    regras: [
+      'templateExpression é sempre o literal "repo:<codename>" de um template publicado, nunca $P/$F (ADR-020).',
+      'returnValues: toVariable é uma variável declarada deste relatório, com calculation System; use-a depois do subreport (evaluationTime Report ou Band).',
+    ],
   },
   frame: {
     descricao: 'contêiner com borda própria que agrupa elementos',
@@ -445,6 +464,7 @@ const SEM_VERSAO: Omit<CatalogoParaIa, 'versao'> = {
     box: BOX,
     conditionalStyle: CONDITIONAL_STYLE,
     subreportParameter: SUBREPORT_PARAMETER,
+    subreportReturnValue: SUBREPORT_RETURN_VALUE,
     tableColumn: TABLE_COLUMN,
     tableCell: TABLE_CELL,
     band: BAND,

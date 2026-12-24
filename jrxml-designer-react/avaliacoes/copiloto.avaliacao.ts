@@ -146,6 +146,21 @@ const CASOS: Caso[] = [
     },
   },
   {
+    // REP-15: retorno de variável do sub-relatório.
+    nome: 'total do sub-relatório volta ao principal',
+    modelo: REFERENCIA_FATURA,
+    pedido:
+      'O sub-relatório de entregas calcula a variável qtd_entregas. Crie no relatório a variável total_entregas (inteiro, cálculo System) e faça o sub-relatório devolver qtd_entregas para ela, somando a cada execução.',
+    aceite: ({ template }) => {
+      const v = template.dataContract.variables.find((x) => x.name === 'total_entregas');
+      if (!v) return 'sem variável total_entregas';
+      const sub = elementos(template, { tipo: 'secao', secao: 'summary' }).find((x) => x.kind === 'subreport');
+      if (sub?.kind !== 'subreport') return 'subreport sumiu';
+      const r = sub.returnValues?.find((x) => x.toVariable === 'total_entregas');
+      return se(r?.subreportVariable === 'qtd_entregas' && r.calculation === 'Sum', `retornos ${json(sub.returnValues ?? [])}`);
+    },
+  },
+  {
     nome: 'campo novo no contrato e no cabeçalho',
     modelo: REFERENCIA_FATURA,
     pedido: 'Adicione um field "cliente_cnpj" (texto) ao contrato e mostre-o no pageHeader ao lado do texto que já existe.',

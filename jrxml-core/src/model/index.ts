@@ -24,6 +24,7 @@ export type {
   StaticText,
   SubreportElement,
   SubreportParameter,
+  SubreportReturnValue,
   TableCell,
   TableColumn,
   TextPosition,

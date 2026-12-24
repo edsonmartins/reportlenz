@@ -413,6 +413,14 @@ function writeSubreport(w: Writer, el: SubreportElement): void {
         w.line(`<expression>${cdata(p.expression)}</expression>`);
       });
     }
+    // REP-15: como o JRXmlWriter da 7.1.1 (toVariable, calculation, subreportVariable).
+    for (const r of el.returnValues ?? []) {
+      w.line(`<returnValue${attrs([
+        ['toVariable', r.toVariable],
+        ['calculation', r.calculation],
+        ['subreportVariable', r.subreportVariable],
+      ])}/>`);
+    }
     writeFimDoElemento(w, el);
   });
 }
