@@ -20,9 +20,9 @@
 import type { ParseError, ValidationResult } from '../errors.js';
 import type { Band } from '../model/bands.js';
 import type { FieldDecl } from '../model/contract.js';
-import type { Avaliacao, ColunaDeTabela, Element, Link, TableCell } from '../model/elements.js';
+import type { Avaliacao, ChartElement, ColunaDeTabela, Element, Link, TableCell } from '../model/elements.js';
 import type { NoXml, Preservado } from '../model/primitives.js';
-import { eGrupoDeColunas } from '../model/elements.js';
+import { eGrupoDeColunas, GRAFICOS_COM_ROTULOS } from '../model/elements.js';
 import { colecaoDoDatasource, datasourceCampo } from '../model/datasource.js';
 import type { ReportTemplate } from '../model/report.js';
 import { lerReferenciaDeSubreport } from './referenciaDeSubreport.js';
@@ -260,7 +260,91 @@ function checkElement(ctx: Ctx, el: Element, scope: Scope, path: string): void {
       el.elements.forEach((inner, i) => checkElement(ctx, inner, itemScope, `${path}/elements[${i}]`));
       return;
     }
+    case 'chart':
+      checkGrafico(ctx, el, scope, path);
+      return;
   }
+}
+
+/**
+ * Gráfico (ADR-032 §3). Com `datasetField`, as séries ficam no escopo do item da coleção. Sem ele,
+ * acumulam as linhas do relatório: só faz sentido onde as linhas já passaram (summary, rodapé de
+ * grupo) ou, no title/pageHeader, com a avaliação adiada para o fim do relatório.
+ */
+function checkGrafico(ctx: Ctx, el: ChartElement, scope: Scope, path: string): void {
+  checkExpr(ctx, el.titleExpression, scope, `${path}/titleExpression`);
+  checkExpr(ctx, el.subtitleExpression, scope, `${path}/subtitleExpression`);
+  checkAvaliacao(ctx, el, scope, path);
+
+  let escopoDasSeries = scope;
+  if (el.datasetField !== undefined) {
+    if (ctx.gradeAtiva) {
+      report(ctx, 'INVALID_ATTRIBUTE', 'gráfico de coleção não é suportado com reportlenz.datasource.campo ativo (ADR-015, restrição V1)', path);
+      return;
+    }
+    const decl = ctx.contractFields.find((f) => f.name === el.datasetField);
+    if (!decl) {
+      report(ctx, 'EXPR_UNKNOWN_REF', `gráfico referencia campo-coleção $F{${el.datasetField}} não declarado no contrato`, path);
+    } else if (decl.type !== 'collection') {
+      report(ctx, 'INVALID_ATTRIBUTE', `gráfico exige campo do tipo collection; "${el.datasetField}" é "${decl.type}"`, path);
+    }
+    if (el.resetType !== undefined || el.resetGroup !== undefined) {
+      report(ctx, 'INVALID_ATTRIBUTE', 'resetType/resetGroup só valem no gráfico das linhas do relatório (sem campo-coleção)', path);
+    }
+    escopoDasSeries = {
+      fields: new Set((decl?.type === 'collection' ? decl.itemFields ?? [] : []).map((f) => f.name)),
+      parameters: BUILTIN_PARAMETERS,
+      variables: BUILTIN_VARIABLES,
+      grupos: new Set(),
+    };
+  } else {
+    const noResumo = path.startsWith('bands/summary') || /^bands\/groups\[\d+\]\/footer/.test(path);
+    const noTopo = path.startsWith('bands/title') || path.startsWith('bands/pageHeader');
+    if (noTopo && el.evaluationTime !== 'Report') {
+      report(ctx, 'INVALID_ATTRIBUTE', 'gráfico das linhas do relatório no title ou pageHeader exige evaluationTime Report (senão sai vazio)', path);
+    } else if (!noResumo && !noTopo && path.startsWith('bands/')) {
+      report(
+        ctx,
+        'INVALID_ATTRIBUTE',
+        'gráfico das linhas do relatório só vale no summary, no rodapé de grupo, ou no title/pageHeader com evaluationTime Report; para outra banda, alimente-o por um campo-coleção',
+        path,
+      );
+    }
+    if (el.resetType === 'Group') {
+      if (el.resetGroup === undefined) report(ctx, 'INVALID_ATTRIBUTE', 'resetType Group exige resetGroup', path);
+      else if (!scope.grupos.has(el.resetGroup)) report(ctx, 'INVALID_ATTRIBUTE', `resetGroup referencia grupo inexistente: "${el.resetGroup}"`, path);
+    } else if (el.resetGroup !== undefined) {
+      report(ctx, 'INVALID_ATTRIBUTE', 'resetGroup só vale com resetType Group', path);
+    }
+  }
+
+  if (el.series.length === 0) report(ctx, 'INVALID_ATTRIBUTE', 'gráfico sem série', path);
+  const pizza = el.chartType === 'pie';
+  el.series.forEach((serie, i) => {
+    const seriePath = `${path}/series[${i}]`;
+    const exigidas = pizza ? (['keyExpression', 'valueExpression'] as const) : (['seriesExpression', 'categoryExpression', 'valueExpression'] as const);
+    const proibidas = pizza ? (['seriesExpression', 'categoryExpression'] as const) : (['keyExpression'] as const);
+    for (const nome of exigidas) {
+      if (!serie[nome]?.trim()) report(ctx, 'INVALID_ATTRIBUTE', `série do gráfico ${el.chartType} exige ${nome}`, seriePath);
+    }
+    for (const nome of proibidas) {
+      if (serie[nome] !== undefined) report(ctx, 'INVALID_ATTRIBUTE', `${nome} não vale no gráfico ${el.chartType}`, seriePath);
+    }
+    for (const nome of ['seriesExpression', 'categoryExpression', 'keyExpression', 'valueExpression', 'labelExpression'] as const) {
+      checkExpr(ctx, serie[nome], escopoDasSeries, `${seriePath}/${nome}`);
+    }
+    checkGuardados(ctx, serie.preservado, escopoDasSeries, seriePath);
+  });
+
+  if (pizza && el.orientation !== undefined) report(ctx, 'INVALID_ATTRIBUTE', 'orientation não vale no gráfico de pizza', path);
+  if (el.showLabels !== undefined && !GRAFICOS_COM_ROTULOS.includes(el.chartType)) {
+    report(ctx, 'INVALID_ATTRIBUTE', `showLabels só vale em ${GRAFICOS_COM_ROTULOS.join(', ')}`, path);
+  }
+  for (const cor of el.seriesColors ?? []) {
+    if (!/^#[0-9A-Fa-f]{6}$/.test(cor.color)) report(ctx, 'INVALID_ATTRIBUTE', `cor de série inválida: "${cor.color}" (use #RRGGBB)`, path);
+  }
+  checkGuardados(ctx, el.preservadoDoDataset, escopoDasSeries, `${path}/dataset`);
+  checkGuardados(ctx, el.preservadoDoPlot, scope, `${path}/plot`);
 }
 
 /** Varre colunas simples e grupos (merge de cabeçalho), recursivamente. */

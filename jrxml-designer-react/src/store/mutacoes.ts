@@ -12,6 +12,8 @@ import type {
   Element,
   EvaluationTime,
   FieldDecl,
+  ChartElement,
+  ChartType,
   Group,
   Link,
   Markup,
@@ -19,6 +21,7 @@ import type {
   Paragraph,
   PositionType,
   Preservado,
+  SerieDeGrafico,
   ReportTemplate,
   Style,
   StretchType,
@@ -27,7 +30,7 @@ import type {
   TableColumn,
   TableElement,
 } from '@archbase/reportlenz-jrxml-core';
-import { PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA, eGrupoDeColunas } from '@archbase/reportlenz-jrxml-core';
+import { GRAFICOS_COM_ROTULOS, PROPRIEDADE_COR_DE_FUNDO_DA_PAGINA, eGrupoDeColunas } from '@archbase/reportlenz-jrxml-core';
 import type { BlocoReutilizavel } from '../blocos/biblioteca';
 import { mesclarMiniContrato, reescreverElemento } from '../blocos/mesclarContrato';
 import { alturaMinimaDaBanda, chaveDaBanda } from '../canvas/bandas';
@@ -841,7 +844,7 @@ export function aplicarZOrder(
 export function definirAvaliacao(caminho: CaminhoDeElemento, evaluationTime: EvaluationTime | undefined, evaluationGroup?: string) {
   return (template: ReportTemplate): ReportTemplate =>
     comElemento(template, caminho, (el) => {
-      if (el.kind !== 'textField' && el.kind !== 'image') return el;
+      if (el.kind !== 'textField' && el.kind !== 'image' && el.kind !== 'chart') return el;
       const copia = { ...el };
       delete copia.evaluationTime;
       delete copia.evaluationGroup;
@@ -948,4 +951,96 @@ export function definirLink(caminho: CaminhoDeElemento, patch: Partial<Link>) {
       }
       return comPatch<typeof el>(el, { ...patch, ...limpeza, linkType: tipo });
     });
+}
+
+// ---------------------------------------------------------------------------
+// Gráficos (REP-19, ADR-032)
+
+const NUMERICOS = new Set(['integer', 'decimal']);
+
+/** Primeiro campo texto (categoria) e primeiro numérico (valor) da lista; sem os dois, não há gráfico. */
+export function camposDoGrafico(campos: readonly FieldDecl[]): { categoria: FieldDecl; valor: FieldDecl } | undefined {
+  const categoria = campos.find((c) => c.type === 'string');
+  const valor = campos.find((c) => NUMERICOS.has(c.type));
+  return categoria && valor ? { categoria, valor } : undefined;
+}
+
+/** Série do tipo: chave e valor na pizza; série, categoria e valor nos demais. */
+export function serieDoGrafico(tipo: ChartType, categoria: string, valor: string): SerieDeGrafico {
+  return tipo === 'pie'
+    ? { keyExpression: `$F{${categoria}}`, valueExpression: `$F{${valor}}` }
+    : { seriesExpression: `"${valor}"`, categoryExpression: `$F{${categoria}}`, valueExpression: `$F{${valor}}` };
+}
+
+function comGrafico(caminho: CaminhoDeElemento, atualizar: (g: ChartElement, template: ReportTemplate) => ChartElement) {
+  return (template: ReportTemplate): ReportTemplate =>
+    comElemento(template, caminho, (el) => (el.kind === 'chart' ? atualizar(el, template) : el));
+}
+
+/**
+ * Troca o tipo convertendo as séries (a chave da pizza vira a categoria e vice-versa) e tirando o que o
+ * tipo novo não aceita (orientação na pizza; rótulos em linhas e área).
+ */
+export function definirTipoDoGrafico(caminho: CaminhoDeElemento, tipo: ChartType) {
+  return comGrafico(caminho, (g) => {
+    const pizza = tipo === 'pie';
+    const series = g.series.map((s, i): SerieDeGrafico => {
+      const { seriesExpression, categoryExpression, keyExpression, ...resto } = s;
+      const categoria = categoryExpression ?? keyExpression;
+      if (pizza) return { ...resto, ...(categoria !== undefined ? { keyExpression: categoria } : {}) };
+      return { ...resto, seriesExpression: seriesExpression ?? `"Série ${i + 1}"`, ...(categoria !== undefined ? { categoryExpression: categoria } : {}) };
+    });
+    return comPatch<ChartElement>(g, {
+      chartType: tipo,
+      series,
+      ...(pizza ? { orientation: undefined } : {}),
+      ...(GRAFICOS_COM_ROTULOS.includes(tipo) ? {} : { showLabels: undefined }),
+    });
+  });
+}
+
+/**
+ * Troca a origem dos dados (um campo-coleção, ou `undefined` para as linhas do relatório). As séries
+ * são refeitas com os campos da origem nova, porque as antigas não valem no escopo novo.
+ */
+export function definirOrigemDoGrafico(caminho: CaminhoDeElemento, colecao: string | undefined) {
+  return comGrafico(caminho, (g, template) => {
+    const campos = colecao
+      ? template.dataContract.fields.find((f) => f.name === colecao)?.itemFields ?? []
+      : template.dataContract.fields.filter((f) => f.type !== 'collection');
+    const escolha = camposDoGrafico(campos);
+    return comPatch<ChartElement>(g, {
+      datasetField: colecao,
+      resetType: undefined,
+      resetGroup: undefined,
+      ...(escolha ? { series: [serieDoGrafico(g.chartType, escolha.categoria.name, escolha.valor.name)] } : {}),
+    });
+  });
+}
+
+/** Ajusta uma série; `undefined` tira a expressão. */
+export function definirSerieDoGrafico(caminho: CaminhoDeElemento, indice: number, patch: Partial<Omit<SerieDeGrafico, 'preservado'>>) {
+  return comGrafico(caminho, (g) => ({ ...g, series: g.series.map((s, i) => (i === indice ? comPatch(s, patch) : s)) }));
+}
+
+/** Acrescenta uma série copiando a última, ou tira a do índice (fica ao menos uma). */
+export function adicionarSerieDoGrafico(caminho: CaminhoDeElemento) {
+  return comGrafico(caminho, (g) => {
+    const ultima = g.series[g.series.length - 1] ?? { valueExpression: '' };
+    const nova: SerieDeGrafico = { ...ultima, ...(g.chartType === 'pie' ? {} : { seriesExpression: `"Série ${g.series.length + 1}"` }) };
+    delete nova.preservado;
+    return { ...g, series: [...g.series, nova] };
+  });
+}
+export function removerSerieDoGrafico(caminho: CaminhoDeElemento, indice: number) {
+  return comGrafico(caminho, (g) => (g.series.length <= 1 ? g : { ...g, series: g.series.filter((_, i) => i !== indice) }));
+}
+
+/** Cor da série do índice; vazia tira a cor. */
+export function definirCorDaSerie(caminho: CaminhoDeElemento, order: number, cor: string | undefined) {
+  return comGrafico(caminho, (g) => {
+    const outras = (g.seriesColors ?? []).filter((c) => c.order !== order);
+    const seriesColors = cor ? [...outras, { order, color: cor }].sort((a, b) => a.order - b.order) : outras;
+    return comPatch<ChartElement>(g, { seriesColors: seriesColors.length > 0 ? seriesColors : undefined });
+  });
 }

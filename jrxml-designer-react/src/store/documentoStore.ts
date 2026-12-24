@@ -155,7 +155,8 @@ export interface DocumentoState {
   refazer: () => void;
 
   /** Inserção (Fase 3): adiciona na banda da seleção (ou 1ª detail) e seleciona. */
-  inserirElemento: (elemento: Element) => void;
+  /** Insere na banda dada, ou na da seleção, ou na primeira detail. */
+  inserirElemento: (elemento: Element, banda?: CaminhoDeBanda) => void;
   /** Bloco reutilizável (Fase 3, bloco 8): mescla o mini-contrato e cola os elementos. */
   inserirBloco: (bloco: BlocoReutilizavel) => void;
   /** Avisos da última mescla de mini-contrato (phase-4/6.2 — reaproveitamentos/renomeios). */
@@ -344,10 +345,10 @@ export function criarDocumentoStore() {
     });
   },
 
-  inserirElemento: (elemento) => {
+  inserirElemento: (elemento, bandaAlvo) => {
     const { template, selecao } = get();
     if (!template) return;
-    const banda: CaminhoDeBanda = selecao[0]?.banda ?? { tipo: 'detail', indice: 0 };
+    const banda: CaminhoDeBanda = bandaAlvo ?? selecao[0]?.banda ?? { tipo: 'detail', indice: 0 };
     const alvo = obterBanda(template, banda);
     if (!alvo) return;
     const resultado = colarElementos(template, banda, [elemento], 0);

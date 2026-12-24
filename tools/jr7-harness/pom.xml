@@ -41,6 +41,12 @@
       <artifactId>jasperreports-barcode4j</artifactId>
       <version>${jasperreports.version}</version>
     </dependency>
+    <!-- Gráficos 2D (ADR-032, REP-19): pizza, barras, barras empilhadas, linhas e área -->
+    <dependency>
+      <groupId>net.sf.jasperreports</groupId>
+      <artifactId>jasperreports-charts</artifactId>
+      <version>${jasperreports.version}</version>
+    </dependency>
   </dependencies>
 
   <build>

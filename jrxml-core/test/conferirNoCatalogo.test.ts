@@ -16,7 +16,7 @@ describe('conferir no catálogo', () => {
   });
 
   it('recusa kind inventado, propriedade inexistente, enum fora, tipo errado e obrigatória faltando', () => {
-    expect(conferirElemento({ kind: 'chart', bounds: { x: 0, y: 0, width: 1, height: 1 } })[0]).toMatch(/"chart" não existe/);
+    expect(conferirElemento({ kind: 'mapa', bounds: { x: 0, y: 0, width: 1, height: 1 } })[0]).toMatch(/"mapa" não existe/);
     const motivos = conferirElemento({
       kind: 'textField',
       bounds: { x: 0, y: 0, width: 10 },

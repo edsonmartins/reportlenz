@@ -1,0 +1,64 @@
+<jasperReport name="studio_graficos" dpi="72" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="30" bottomMargin="30" uuid="1ccf4c25-c7f1-44b3-bd10-e5ecb9e228a7">
+	<dataset name="itens_ds" uuid="1865ea69-546f-47ad-a0d9-eaf7ca45539a">
+		<field name="produto" class="java.lang.String"/>
+		<field name="quantidade" class="java.lang.Long"/>
+	</dataset>
+	<field name="categoria" class="java.lang.String"/>
+	<field name="total" class="java.math.BigDecimal"/>
+	<field name="itens" class="java.util.List"/>
+	<group name="cat">
+		<expression><![CDATA[$F{categoria}]]></expression>
+		<groupFooter>
+			<band height="120">
+				<element kind="chart" uuid="3b95b5bd-574a-4a2a-9ce4-af1e7cbda36c" x="0" y="0" width="400" height="110" chartType="bar" titleColor="#333333">
+					<titleExpression><![CDATA["Total do grupo"]]></titleExpression>
+					<dataset kind="category" resetType="Group" resetGroup="cat">
+						<series>
+							<seriesExpression><![CDATA["Total"]]></seriesExpression>
+							<categoryExpression><![CDATA[$F{categoria}]]></categoryExpression>
+							<valueExpression><![CDATA[$F{total}]]></valueExpression>
+						</series>
+					</dataset>
+					<plot orientation="Horizontal">
+						<itemLabel/>
+					</plot>
+				</element>
+			</band>
+		</groupFooter>
+	</group>
+	<detail>
+		<band height="120">
+			<element kind="chart" uuid="d67c4d3e-b2d9-42f2-ba6f-08ba99112365" x="0" y="0" width="300" height="110" chartType="line">
+				<dataset kind="category">
+					<datasetRun uuid="1029fa95-d506-4b78-a56b-20e4e114039e" subDataset="itens_ds">
+						<dataSourceExpression><![CDATA[new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($F{itens})]]></dataSourceExpression>
+					</datasetRun>
+					<series>
+						<seriesExpression><![CDATA["Quantidade"]]></seriesExpression>
+						<categoryExpression><![CDATA[$F{produto}]]></categoryExpression>
+						<valueExpression><![CDATA[$F{quantidade}]]></valueExpression>
+					</series>
+				</dataset>
+				<plot>
+					<categoryAxisLabelExpression><![CDATA["Produto"]]></categoryAxisLabelExpression>
+				</plot>
+			</element>
+		</band>
+	</detail>
+	<summary height="200">
+		<element kind="chart" uuid="d7449bd2-70fe-434c-95f9-45b54c00d1cd" x="0" y="0" width="250" height="190" chartType="pie" legendPosition="Right">
+			<titleExpression><![CDATA["Por categoria"]]></titleExpression>
+			<dataset kind="pie">
+				<series>
+					<keyExpression><![CDATA[$F{categoria}]]></keyExpression>
+					<valueExpression><![CDATA[$F{total}]]></valueExpression>
+				</series>
+			</dataset>
+			<plot showLabels="true">
+				<seriesColor order="0" color="#1F77B4"/>
+				<seriesColor order="1" color="#FF7F0E"/>
+				<itemLabel/>
+			</plot>
+		</element>
+	</summary>
+</jasperReport>

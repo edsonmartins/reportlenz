@@ -6,7 +6,7 @@
  *
  * O desenho aqui é APROXIMAÇÃO (I-8): a verdade é o render Jasper (bloco 5).
  */
-import type { Bounds, Element } from '@archbase/reportlenz-jrxml-core';
+import type { Bounds, ChartType, Element } from '@archbase/reportlenz-jrxml-core';
 import { contarColunasFolha } from '@archbase/reportlenz-jrxml-core';
 import type { CSSProperties, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { useRef } from 'react';
@@ -87,6 +87,14 @@ function conteudo(el: Element, zoom: number): ReactNode {
       return (
         <Placeholder
           rotulo={`lista · $F{${el.datasetField}} · ${el.elements.length} campo(s)${el.printOrder === 'Horizontal' ? ' · lado a lado' : ''}`}
+          zoom={zoom}
+        />
+      );
+    case 'chart':
+      // REP-19 (ADR-032): marcador; o gráfico de verdade sai no preview (Jasper).
+      return (
+        <Placeholder
+          rotulo={`gráfico · ${ROTULO_DO_GRAFICO[el.chartType]} · ${el.datasetField ? `$F{${el.datasetField}}` : 'linhas do relatório'} · ${el.series.length} série(s)`}
           zoom={zoom}
         />
       );
@@ -292,3 +300,12 @@ export function semMarcacao(texto: string): string {
     .replace(/&gt;/g, '>')
     .replace(/&amp;/g, '&');
 }
+
+/** Nome legível de cada tipo de gráfico (REP-19). */
+export const ROTULO_DO_GRAFICO: Record<ChartType, string> = {
+  pie: 'pizza',
+  bar: 'barras',
+  stackedBar: 'barras empilhadas',
+  line: 'linhas',
+  area: 'área',
+};

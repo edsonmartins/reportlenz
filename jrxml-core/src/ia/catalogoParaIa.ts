@@ -20,6 +20,9 @@ import type {
   BreakElement,
   Avaliacao,
   BarcodeElement,
+  ChartElement,
+  CorDeSerie,
+  SerieDeGrafico,
   Element,
   ElementBase,
   ElementKind,
@@ -61,6 +64,8 @@ export type NomeDeObjeto =
   | 'subreportReturnValue'
   | 'paragraph'
   | 'tabStop'
+  | 'chartSeries'
+  | 'seriesColor'
   | 'tableColumn'
   | 'tableCell'
   | 'band'
@@ -92,7 +97,7 @@ export type DescricaoDePropriedade = TipoDePropriedade & {
  * Chaves fora do alcance da IA: o que o JRXML trouxe e o modelo não conhece (REP-10) não é
  * editável, nem pelo usuário nem pelo copiloto, e por isso não entra no catálogo.
  */
-type ForaDoCatalogo = 'preservado' | 'preservadoDoComponente' | 'preservadoDoConteudo';
+type ForaDoCatalogo = 'preservado' | 'preservadoDoComponente' | 'preservadoDoConteudo' | 'preservadoDoDataset' | 'preservadoDoPlot';
 
 /** Descritor exaustivo de uma interface: toda chave (inclusive opcional) descrita, fora as de `ForaDoCatalogo`. */
 export type Descritor<T> = { [P in Exclude<keyof T, ForaDoCatalogo>]-?: DescricaoDePropriedade };
@@ -243,6 +248,19 @@ const SUBREPORT_RETURN_VALUE: Descritor<SubreportReturnValue> = {
 const TAB_STOP: Descritor<TabStop> = {
   position: { tipo: 'numero', minimo: 0, descricao: 'posição da tabulação em pt, a partir da margem do texto', obrigatoria: true },
   alignment: enumProp(enumDe<Valor<TabStop['alignment']>>({ Left: true, Center: true, Right: true }), 'alinhamento na tabulação (padrão Left)'),
+};
+
+const CHART_SERIES: Descritor<SerieDeGrafico> = {
+  seriesExpression: { tipo: 'expressao', descricao: 'nome da série (ex.: "Vendas"); obrigatória nos de categoria, não vale na pizza' },
+  categoryExpression: { tipo: 'expressao', descricao: 'categoria do eixo (ex.: $F{categoria}); obrigatória nos de categoria, não vale na pizza' },
+  keyExpression: { tipo: 'expressao', descricao: 'fatia da pizza (ex.: $F{categoria}); obrigatória na pizza, não vale nos demais' },
+  valueExpression: { tipo: 'expressao', descricao: 'valor numérico (ex.: $F{total})', obrigatoria: true },
+  labelExpression: { tipo: 'expressao', descricao: 'rótulo do item (opcional)' },
+};
+
+const SERIES_COLOR: Descritor<CorDeSerie> = {
+  order: { tipo: 'numero', minimo: 0, descricao: 'índice da série (0 = primeira)', obrigatoria: true },
+  color: { tipo: 'cor', descricao: 'cor #RRGGBB', obrigatoria: true },
 };
 
 const PARAGRAPH: Descritor<Paragraph> = {
@@ -527,6 +545,27 @@ const ELEMENTOS: CatalogoParaIa['elementos'] = {
       'contentsHeight cabe na altura do elemento; no Horizontal, informe contentsWidth.',
     ],
   },
+  chart: {
+    descricao: 'gráfico 2D (pizza, barras, barras empilhadas, linhas, área)',
+    propriedades: {
+      chartType: { ...enumProp(enumDe<ChartElement['chartType']>({ pie: true, bar: true, stackedBar: true, line: true, area: true }), 'tipo'), obrigatoria: true },
+      datasetField: { tipo: 'texto', descricao: 'field collection dos dados; ausente = linhas do relatório' },
+      resetType: enumProp(enumDe<Valor<ChartElement['resetType']>>({ Report: true, Group: true }), 'sem datasetField: quando zerar (padrão Report)'),
+      resetGroup: { tipo: 'texto', descricao: 'grupo; só com resetType Group' },
+      series: { tipo: 'lista', de: 'chartSeries', descricao: 'ao menos uma', obrigatoria: true },
+      titleExpression: { tipo: 'expressao', descricao: 'título' },
+      subtitleExpression: { tipo: 'expressao', descricao: 'subtítulo' },
+      showLegend: { tipo: 'booleano', descricao: 'legenda (padrão true)' },
+      ...AVALIACAO,
+      orientation: enumProp(enumDe<Valor<ChartElement['orientation']>>({ Vertical: true, Horizontal: true }), 'não vale na pizza'),
+      seriesColors: { tipo: 'lista', de: 'seriesColor', descricao: 'cor por série' },
+      showLabels: { tipo: 'booleano', descricao: 'valor em cada fatia/barra; só pie, bar, stackedBar' },
+    },
+    regras: [
+      'Com datasetField, as séries usam os itemFields; sem ele, resumem as linhas: summary ou rodapé de grupo (resetType Group), ou title/pageHeader com evaluationTime Report.',
+      'Na pizza, a série tem keyExpression e valueExpression; nos demais, seriesExpression, categoryExpression e valueExpression.',
+    ],
+  },
 };
 
 // ---------------------------------------------------------------- catálogo
@@ -545,6 +584,8 @@ const SEM_VERSAO: Omit<CatalogoParaIa, 'versao'> = {
     subreportReturnValue: SUBREPORT_RETURN_VALUE,
     paragraph: PARAGRAPH,
     tabStop: TAB_STOP,
+    chartSeries: CHART_SERIES,
+    seriesColor: SERIES_COLOR,
     tableColumn: TABLE_COLUMN,
     tableCell: TABLE_CELL,
     band: BAND,

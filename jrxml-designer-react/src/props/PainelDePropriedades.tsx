@@ -27,6 +27,7 @@ import type {
   Avaliacao,
   BarcodeElement,
   BarcodeType,
+  ChartElement,
   Element,
   EvaluationTime,
   HyperlinkTarget,
@@ -42,7 +43,8 @@ import type {
   TextoRico,
   VariableCalculation,
 } from '@archbase/reportlenz-jrxml-core';
-import { BARCODES, BARCODES_LINEARES } from '@archbase/reportlenz-jrxml-core';
+import { BARCODES, BARCODES_LINEARES, BUILTIN_PARAMETERS, BUILTIN_VARIABLES, GRAFICOS, GRAFICOS_COM_ROTULOS } from '@archbase/reportlenz-jrxml-core';
+import { ROTULO_DO_GRAFICO } from '../canvas/ElementoCanvas';
 import type { ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { ExpressionEditor } from '../expression/ExpressionEditor';
@@ -53,7 +55,17 @@ import { GerenciadorDeGrupos } from './GerenciadorDeGrupos';
 import { PainelDaPagina } from './PainelDaPagina';
 import { escopoMaster } from '../expression/sugestoes';
 import { useDocumentoStore, obterBanda } from '../store/documentoStore';
-import { atualizarBoundsDoElemento, comElemento, definirAvaliacao, definirEstiloDoElemento, definirLayout, definirLink, definirMarkup, definirParagrafo, definirRetornosDoSubreport } from '../store/mutacoes';
+import {
+  adicionarSerieDoGrafico,
+  atualizarBoundsDoElemento,
+  comElemento,
+  definirAvaliacao,
+  definirCorDaSerie,
+  definirOrigemDoGrafico,
+  definirSerieDoGrafico,
+  definirTipoDoGrafico,
+  removerSerieDoGrafico,
+  definirEstiloDoElemento, definirLayout, definirLink, definirMarkup, definirParagrafo, definirRetornosDoSubreport } from '../store/mutacoes';
 import { comCampoNaLista } from '../palette/inserir';
 import { resolverPropDeEstilo } from './heranca';
 
@@ -1094,6 +1106,199 @@ export function PainelDePropriedades() {
           </Linha>
         ),
       });
+      break;
+    }
+    case 'chart': {
+      // REP-19 (ADR-032): tipo, origem dos dados, séries e aparência.
+      const grafico = elemento;
+      const pizza = grafico.chartType === 'pie';
+      const colecoes = template.dataContract.fields.filter((f) => f.type === 'collection');
+      const grupos = template.bands.groups.map((g) => g.name);
+      const itemFields = colecoes.find((c) => c.name === grafico.datasetField)?.itemFields ?? [];
+      // As séries de um gráfico de coleção leem os campos do item.
+      const escopoDasSeries = grafico.datasetField
+        ? { fields: itemFields.map((f) => f.name), parameters: [...BUILTIN_PARAMETERS], variables: [...BUILTIN_VARIABLES] }
+        : escopo;
+      const mudarGrafico = (patch: Partial<ChartElement>) =>
+        mudarElemento((el) => {
+          if (el.kind !== 'chart') return el;
+          const copia: Record<string, unknown> = { ...el };
+          for (const [k, v] of Object.entries(patch)) {
+            if (v === undefined) delete copia[k];
+            else copia[k] = v;
+          }
+          return copia as unknown as ChartElement;
+        });
+      linhas.push(
+        {
+          id: 'chartType',
+          rotulo: 'Tipo de gráfico',
+          no: (
+            <Linha key="chartType" id="chartType" rotulo="Tipo de gráfico">
+              <Select
+                size="xs"
+                aria-label="Tipo de gráfico"
+                data={GRAFICOS.map((g) => ({ value: g, label: ROTULO_DO_GRAFICO[g] }))}
+                value={grafico.chartType}
+                onChange={(v) => {
+                  const tipo = GRAFICOS.find((g) => g === v);
+                  if (tipo) mutarTemplate(definirTipoDoGrafico(caminho, tipo));
+                }}
+                allowDeselect={false}
+              />
+            </Linha>
+          ),
+        },
+        {
+          id: 'datasetField',
+          rotulo: 'Dados',
+          no: (
+            <Linha key="datasetField" id="datasetField" rotulo="Dados">
+              <Select
+                size="xs"
+                aria-label="Dados do gráfico"
+                data={[{ value: '', label: 'Linhas do relatório' }, ...colecoes.map((c) => ({ value: c.name, label: `$F{${c.name}}` }))]}
+                value={grafico.datasetField ?? ''}
+                onChange={(v) => mutarTemplate(definirOrigemDoGrafico(caminho, v || undefined))}
+                allowDeselect={false}
+              />
+            </Linha>
+          ),
+        },
+      );
+      if (!grafico.datasetField) {
+        linhas.push({
+          id: 'resetGroup',
+          rotulo: 'Acumular até',
+          no: (
+            <Linha key="resetGroup" id="resetGroup" rotulo="Acumular até">
+              <Select
+                size="xs"
+                aria-label="Acumular até"
+                data={[{ value: '', label: 'O fim do relatório' }, ...grupos.map((g) => ({ value: g, label: `O fim do grupo ${g}` }))]}
+                value={grafico.resetType === 'Group' ? grafico.resetGroup ?? '' : ''}
+                onChange={(v) => mudarGrafico(v ? { resetType: 'Group', resetGroup: v } : { resetType: undefined, resetGroup: undefined })}
+                allowDeselect={false}
+              />
+            </Linha>
+          ),
+        });
+      }
+      linhas.push(
+        expressao('titleExpression', 'Título do gráfico', grafico.titleExpression ?? '', (v) => mudarGrafico({ titleExpression: v.trim() ? v : undefined })),
+        expressao('subtitleExpression', 'Subtítulo do gráfico', grafico.subtitleExpression ?? '', (v) =>
+          mudarGrafico({ subtitleExpression: v.trim() ? v : undefined }),
+        ),
+        {
+          id: 'showLegend',
+          rotulo: 'Legenda',
+          no: (
+            <Linha key="showLegend" id="showLegend" rotulo="Legenda">
+              <Checkbox
+                size="xs"
+                aria-label="Legenda"
+                checked={grafico.showLegend ?? true}
+                onChange={(e) => mudarGrafico({ showLegend: e.currentTarget.checked ? undefined : false })}
+              />
+            </Linha>
+          ),
+        },
+      );
+      if (GRAFICOS_COM_ROTULOS.includes(grafico.chartType)) {
+        linhas.push({
+          id: 'showLabels',
+          rotulo: 'Valores no gráfico',
+          no: (
+            <Linha key="showLabels" id="showLabels" rotulo="Valores no gráfico">
+              <Checkbox
+                size="xs"
+                aria-label="Valores no gráfico"
+                checked={grafico.showLabels ?? false}
+                onChange={(e) => mudarGrafico({ showLabels: e.currentTarget.checked ? true : undefined })}
+              />
+            </Linha>
+          ),
+        });
+      }
+      if (!pizza) {
+        linhas.push({
+          id: 'orientation',
+          rotulo: 'Orientação',
+          no: (
+            <Linha key="orientation" id="orientation" rotulo="Orientação">
+              <Select
+                size="xs"
+                aria-label="Orientação do gráfico"
+                data={[
+                  { value: 'Vertical', label: 'Vertical (padrão)' },
+                  { value: 'Horizontal', label: 'Horizontal' },
+                ]}
+                value={grafico.orientation ?? 'Vertical'}
+                onChange={(v) => mudarGrafico({ orientation: v === 'Horizontal' ? 'Horizontal' : undefined })}
+                allowDeselect={false}
+              />
+            </Linha>
+          ),
+        });
+      }
+      const expressaoDaSerie = (i: number, nome: 'seriesExpression' | 'categoryExpression' | 'keyExpression' | 'valueExpression', rotulo: string) => {
+        const id = `serie-${i}-${nome}`;
+        return {
+          id,
+          rotulo,
+          no: (
+            <Linha key={id} id={id} rotulo={rotulo}>
+              <ExpressionEditor
+                valor={grafico.series[i]?.[nome] ?? ''}
+                escopo={escopoDasSeries}
+                onCommit={(v) => mutarTemplate(definirSerieDoGrafico(caminho, i, { [nome]: v.trim() ? v : undefined }))}
+                aria-label={rotulo}
+              />
+            </Linha>
+          ),
+        };
+      };
+      grafico.series.forEach((_, i) => {
+        const n = grafico.series.length > 1 ? ` ${i + 1}` : '';
+        if (!pizza) linhas.push(expressaoDaSerie(i, 'seriesExpression', `Nome da série${n}`));
+        linhas.push(
+          expressaoDaSerie(i, pizza ? 'keyExpression' : 'categoryExpression', pizza ? `Fatia${n}` : `Categoria${n}`),
+          expressaoDaSerie(i, 'valueExpression', `Valor${n}`),
+          {
+            id: `serie-${i}-cor`,
+            rotulo: `Cor${n}`,
+            no: (
+              <Linha key={`serie-${i}-cor`} id={`serie-${i}-cor`} rotulo={`Cor${n}`}>
+                <CampoTexto
+                  valor={grafico.seriesColors?.find((c) => c.order === i)?.color ?? ''}
+                  onCommit={(v) => mutarTemplate(definirCorDaSerie(caminho, i, v.trim() || undefined))}
+                  placeholder="automática (#RRGGBB)"
+                  aria-label={`Cor${n}`}
+                />
+              </Linha>
+            ),
+          },
+        );
+      });
+      linhas.push({
+        id: 'series',
+        rotulo: 'Séries',
+        no: (
+          <Linha key="series" id="series" rotulo="Séries">
+            <Group gap={4}>
+              <Button size="compact-xs" variant="light" onClick={() => mutarTemplate(adicionarSerieDoGrafico(caminho))}>
+                + série
+              </Button>
+              {grafico.series.length > 1 && (
+                <Button size="compact-xs" variant="subtle" color="red" onClick={() => mutarTemplate(removerSerieDoGrafico(caminho, grafico.series.length - 1))}>
+                  − última
+                </Button>
+              )}
+            </Group>
+          </Linha>
+        ),
+      });
+      linhas.push(...avaliacao(grafico));
       break;
     }
     case 'break':

@@ -8,9 +8,9 @@
  * As expressões nascem com amostras literais VÁLIDAS — troque por `$F{...}`
  * no expression editor.
  */
-import type { Element, FieldDecl, ListElement, TableElement, TextField } from '@archbase/reportlenz-jrxml-core';
+import type { ChartElement, ChartType, Element, FieldDecl, ListElement, TableElement, TextField } from '@archbase/reportlenz-jrxml-core';
 import { mmParaPt } from '../canvas/geometria';
-import { colunaDoCampo, patternDoCampo } from '../store/mutacoes';
+import { camposDoGrafico, colunaDoCampo, patternDoCampo, serieDoGrafico } from '../store/mutacoes';
 
 export interface PresetDeElemento {
   grupo: 'básicos' | 'paginação' | 'barcode';
@@ -215,5 +215,26 @@ export function comCampoNaLista(lista: ListElement, campo: FieldDecl): ListEleme
     contentsWidth,
     bounds: { ...lista.bounds, width: Math.max(lista.bounds.width, contentsWidth) },
     elements: [...lista.elements, campoDaLista(campo, x, lista.contentsHeight)],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Gráficos (REP-19, ADR-032)
+
+
+/**
+ * Gráfico pré-preenchido: com `colecao`, das linhas do campo-coleção (itemFields); sem ela, das linhas do
+ * relatório (fields de topo). Devolve `undefined` quando faltam campo texto e campo numérico.
+ */
+export function graficoDosCampos(tipo: ChartType, campos: readonly FieldDecl[], colecao?: FieldDecl): ChartElement | undefined {
+  const escolha = camposDoGrafico(colecao ? colecao.itemFields ?? [] : campos.filter((c) => c.type !== 'collection'));
+  if (!escolha) return undefined;
+  return {
+    kind: 'chart',
+    bounds: { x: 0, y: 5, width: tipo === 'pie' ? 250 : 360, height: 180 },
+    chartType: tipo,
+    ...(colecao ? { datasetField: colecao.name } : {}),
+    series: [serieDoGrafico(tipo, escolha.categoria.name, escolha.valor.name)],
+    ...(tipo === 'pie' ? { showLabels: true } : {}),
   };
 }
