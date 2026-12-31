@@ -56,7 +56,7 @@ export function ReportChecker() {
         <ScrollArea.Autosize mah={140} px="sm" pb={6}>
           {problemas.length === 0 ? (
             <Text size="xs" c="dimmed" data-testid="checker-vazio">
-              Nenhum problema — template válido no dialeto 7 e íntegro com o contrato.
+              Nenhum problema no desenho nem nos dados.
             </Text>
           ) : (
             <Stack gap={2}>

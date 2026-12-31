@@ -300,7 +300,7 @@ function BarraDaAreaDeTrabalho() {
         <Tabs value={aba} onChange={(v) => v && irPara(v as Aba)} variant="default">
           <Tabs.List style={{ borderBottom: 0 }}>
             <Tabs.Tab value="editor">Editor</Tabs.Tab>
-            <Tabs.Tab value="preview">Preview (Jasper)</Tabs.Tab>
+            <Tabs.Tab value="preview">Prévia</Tabs.Tab>
           </Tabs.List>
         </Tabs>
         {template && (
@@ -308,7 +308,7 @@ function BarraDaAreaDeTrabalho() {
             <Text size="sm" c="dimmed" data-testid="nome-do-template">
               {template.name}
             </Text>
-            <Tooltip label="Validação contínua: dialeto 7 + integridade com o contrato (detalhes no painel Problemas)">
+            <Tooltip label="O desenho é conferido enquanto você edita. Os detalhes ficam no painel Problemas">
               <Badge color={problemas.length === 0 ? 'green' : 'red'} variant="light">
                 {problemas.length === 0 ? 'ok' : `${problemas.length} problema(s)`}
               </Badge>
@@ -318,13 +318,13 @@ function BarraDaAreaDeTrabalho() {
       </Group>
       <Group gap={8} pb={4} wrap="nowrap">
         {recursos.assistente && (
-          <Tooltip label="Conversar com a IA para editar o relatório aberto: ela aplica no canvas, e cada pedido é um passo de desfazer (ADR-029)">
+          <Tooltip label="Conversar com a IA para editar o relatório aberto: ela aplica no desenho, e cada pedido pode ser desfeito">
             <Button size="compact-xs" color="violet" variant="light" onClick={() => setCopilotoAberto(true)}>
               💬 Copiloto
             </Button>
           </Tooltip>
         )}
-        <Tooltip label="Render REAL pelo engine JasperReports (a verdade; o canvas é aproximação) — abre a aba Preview">
+        <Tooltip label="Mostra o documento como ele vai sair. O desenho do editor é uma aproximação">
           <Button
             size="compact-xs"
             color="green"
@@ -335,11 +335,11 @@ function BarraDaAreaDeTrabalho() {
               irPara('preview');
             }}
           >
-            Renderizar (Jasper)
+            Ver prévia
           </Button>
         </Tooltip>
         {recursos.salvar && (
-          <Tooltip label={salvamento?.texto ?? 'Salva o draft no registro (gates de save: G1, G2 e G7)'}>
+          <Tooltip label={salvamento?.texto ?? 'Salva um rascunho. Ele só passa a valer depois de publicado'}>
             <Button size="compact-xs" variant="default" onClick={() => void salvar()} data-testid="salvar">
               Salvar
             </Button>
@@ -351,7 +351,7 @@ function BarraDaAreaDeTrabalho() {
           </Badge>
         )}
         {recursos.publicar && (
-          <Tooltip label="Gates G1–G8 (RFC-006, ADR-016, ADR-020): publish só com todos verdes, confirmados pela Library real">
+          <Tooltip label="Confere o modelo e publica uma versão. Com algum problema, a publicação não sai">
             <Button size="compact-xs" variant="light" onClick={() => setPublishAberto(true)}>
               Publicar…
             </Button>
@@ -371,10 +371,10 @@ function SemDocumento() {
   return (
     <Stack align="center" justify="center" gap="xs" style={{ flex: 1 }} data-testid="sem-documento">
       <Text size="sm" c="dimmed">
-        Nenhum template aberto.
+        Nenhum modelo aberto.
       </Text>
       <Button size="xs" variant="light" onClick={() => instancia.documento.getState().novoDocumento(criarTemplateEmBranco())}>
-        Novo template em branco
+        Novo modelo em branco
       </Button>
     </Stack>
   );

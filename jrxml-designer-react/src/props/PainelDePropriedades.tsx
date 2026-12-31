@@ -143,6 +143,24 @@ const DESTINOS_DE_JANELA: Array<{ value: HyperlinkTarget; label: string }> = [
   { value: 'Top', label: 'Janela de topo' },
 ];
 
+/** O tipo do elemento como a pessoa o vê; o `kind` do modelo não aparece na tela (ADR-034). */
+const ROTULO_DO_ELEMENTO: Record<Element['kind'], string> = {
+  staticText: 'Texto fixo',
+  textField: 'Campo',
+  line: 'Linha',
+  rectangle: 'Retângulo',
+  ellipse: 'Elipse',
+  break: 'Quebra de página',
+  image: 'Imagem',
+  barcode: 'Código de barras',
+  subreport: 'Sub-relatório',
+  frame: 'Moldura',
+  table: 'Tabela',
+  list: 'Lista',
+  chart: 'Gráfico',
+  crosstab: 'Tabela cruzada',
+};
+
 /** Nomes legíveis das simbologias (REP-22 trouxe UPC, Codabar, EAN-128 e as postais). */
 const ROTULOS_DE_BARCODE: Record<BarcodeType, string> = {
   Code128: 'Code 128',
@@ -1351,7 +1369,7 @@ export function PainelDePropriedades() {
     <>
       <Stack gap={4} p="sm" pb={4}>
         <Text size="sm" fw={600}>
-          {elemento.kind}
+          {ROTULO_DO_ELEMENTO[elemento.kind]}
         </Text>
         <TextInput
           size="xs"

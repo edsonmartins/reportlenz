@@ -8,7 +8,7 @@ test.describe('preview Jasper', () => {
     await abrirModelo(page, 'comprovante');
     const [pedido] = await Promise.all([
       page.waitForRequest((r) => r.url().endsWith('/render/preview') && r.method() === 'POST'),
-      page.getByRole('button', { name: 'Renderizar (Jasper)' }).click(),
+      page.getByRole('button', { name: 'Ver prévia' }).click(),
     ]);
     expect(pedido.headers()['authorization']).toMatch(/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/);
     await expect(page.getByTestId('preview-img')).toBeVisible();
@@ -18,7 +18,7 @@ test.describe('preview Jasper', () => {
   test('etiqueta A4 com EAN13 renderiza (dados de exemplo válidos para o código de barras)', async ({ page }) => {
     await entrarComo(page, 'designer');
     await abrirModelo(page, 'etiqueta_a4');
-    await page.getByRole('button', { name: 'Renderizar (Jasper)' }).click();
+    await page.getByRole('button', { name: 'Ver prévia' }).click();
     await expect(page.getByTestId('preview-img')).toBeVisible();
     await expect(page.getByTestId('preview-erro')).toHaveCount(0);
   });
@@ -26,8 +26,8 @@ test.describe('preview Jasper', () => {
   test('ADR-024: preview em aba própria, legível (página na largura da aba) e volta ao editor', async ({ page }) => {
     await entrarComo(page, 'designer');
     await abrirModelo(page, 'danfe');
-    await page.getByRole('button', { name: 'Renderizar (Jasper)' }).click();
-    await expect(page.getByRole('tab', { name: 'Preview (Jasper)' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Ver prévia' }).click();
+    await expect(page.getByRole('tab', { name: 'Prévia' })).toHaveAttribute('aria-selected', 'true');
     const imagem = page.getByTestId('preview-img');
     await expect(imagem).toBeVisible();
     // Painel lateral antigo: ~350px; a aba ajusta à largura (viewport 1280).

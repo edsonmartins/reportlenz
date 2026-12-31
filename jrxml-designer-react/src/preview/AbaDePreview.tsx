@@ -77,7 +77,7 @@ export function VisualizadorDePagina(props: VisualizadorDePaginaProps) {
         <Group gap={6} ml="auto">
           <SegmentedControl
             size="xs"
-            aria-label="zoom do preview"
+            aria-label="zoom da prévia"
             value={valorDoZoom}
             onChange={(v) => onZoom(v === 'percentual' ? 1 : v)}
             data={[
@@ -117,12 +117,12 @@ export function VisualizadorDePagina(props: VisualizadorDePaginaProps) {
           <Group gap="xs" mb="sm">
             <Loader size="xs" />
             <Text size="xs" c="dimmed">
-              renderizando no engine…
+              gerando a prévia…
             </Text>
           </Group>
         )}
         {erro && (
-          <Alert color="red" title="Render recusado" data-testid="preview-erro" maw={720} w="100%">
+          <Alert color="red" title="A prévia não saiu" data-testid="preview-erro" maw={720} w="100%">
             <Stack gap={4}>
               <Text size="xs">{erro}</Text>
               {violacoes.map((v, i) => (
@@ -137,7 +137,7 @@ export function VisualizadorDePagina(props: VisualizadorDePaginaProps) {
           <img
             data-testid="preview-img"
             src={imagemUrl}
-            alt={`render Jasper — página ${pagina + 1}`}
+            alt={`prévia, página ${pagina + 1}`}
             onLoad={(e) => setLarguraNatural(e.currentTarget.naturalWidth || null)}
             style={{ ...estiloDaPagina(zoom, larguraNatural), opacity: carregando ? 0.5 : 1, flexShrink: 0 }}
           />
@@ -185,11 +185,11 @@ export function AbaDePreview() {
       barra={
         <>
           <Text size="sm" fw={600}>
-            Render Jasper
+            Prévia
           </Text>
-          <Tooltip label="Isto é o que o engine produz em produção; o canvas da aba Editor é aproximação (I-8)">
+          <Tooltip label="É assim que o documento sai, com dados de exemplo. O desenho da aba Editor é uma aproximação">
             <Badge size="xs" color="green" variant="light">
-              verdade do engine
+              como vai sair
             </Badge>
           </Tooltip>
           {desatualizado && !carregando && (
@@ -198,7 +198,7 @@ export function AbaDePreview() {
             </Badge>
           )}
           <Button size="compact-xs" variant="light" onClick={() => void renderizar(pagina)} disabled={carregando}>
-            Renderizar novamente
+            Atualizar prévia
           </Button>
         </>
       }

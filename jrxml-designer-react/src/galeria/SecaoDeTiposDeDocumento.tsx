@@ -39,7 +39,7 @@ export function SecaoDeTiposDeDocumento() {
         Novo modelo para…
       </Text>
       <Text size="xs" c="dimmed">
-        Documentos que a aplicação imprime. O modelo nasce com o contrato do tipo e serve para vincular a ele.
+        Documentos que o sistema imprime. O modelo já nasce com os dados do documento escolhido.
       </Text>
       <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }} spacing="sm">
         {tipos.map((tipo) => {

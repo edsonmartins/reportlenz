@@ -12,7 +12,6 @@
 import {
   Accordion,
   ActionIcon,
-  Badge,
   Button,
   Checkbox,
   Group,
@@ -165,17 +164,12 @@ export function DataContractPanel() {
         minHeight: 0,
       }}
     >
-      <Group gap="xs" p="sm" pb={4}>
-        <Text size="sm" fw={600}>
-          Contrato de dados
-        </Text>
-        <Badge size="xs" variant="light">
-          Push
-        </Badge>
-      </Group>
+      <Text size="sm" fw={600} p="sm" pb={4}>
+        Dados do relatório
+      </Text>
       <Text size="xs" c="dimmed" px="sm" pb={4}>
-        Quais campos este relatório espera — e de que tipo? Nomes pontuados (ex.: cliente.nome) viram objeto aninhado;
-        coleções alimentam tabelas.
+        Quais campos este relatório recebe, e de que tipo? O ponto no nome agrupa (ex.: cliente.nome), e as listas
+        alimentam as tabelas.
       </Text>
 
       <ScrollArea style={{ flex: 1 }} px="sm" pb="sm">
@@ -250,7 +244,7 @@ export function DataContractPanel() {
 
           <Accordion.Item value="variables">
             <Accordion.Control>
-              <Text size="xs" fw={600}>{`Variáveis (${contrato.variables.length}) — calculadas, fora do payload`}</Text>
+              <Text size="xs" fw={600}>{`Variáveis (${contrato.variables.length}), calculadas no relatório`}</Text>
             </Accordion.Control>
             <Accordion.Panel>
               <Stack gap={6}>
@@ -301,7 +295,7 @@ export function DataContractPanel() {
           <Accordion.Item value="schema">
             <Accordion.Control>
               <Text size="xs" fw={600}>
-                inputSchema (gerado pelo core)
+                Formato dos dados, para a integração
               </Text>
             </Accordion.Control>
             <Accordion.Panel>

@@ -4,6 +4,7 @@
 - **Data:** 2026-11-27
 - **Relacionado:** RFC-004 §2/§7, ADR-008 (preview), I-8 (preview honesto)
 - **Implementa:** `openspec/changes/preview-em-aba`
+- **Revisado por:** ADR-034 (os rótulos da aba, do botão e do selo; o comportamento é o mesmo)
 
 ## Contexto
 

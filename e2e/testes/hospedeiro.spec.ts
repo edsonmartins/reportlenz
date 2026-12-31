@@ -86,7 +86,7 @@ test.describe('pacotes publicados numa aplicação hospedeira', () => {
   test('render real pelo designer embutido e Salvar no registro com evento para a aplicação', async ({ page }) => {
     await page.goto(HOST);
     const a = page.getByTestId('host-a');
-    await a.getByRole('button', { name: 'Renderizar (Jasper)' }).click();
+    await a.getByRole('button', { name: 'Ver prévia' }).click();
     await expect(a.getByTestId('preview-img')).toBeVisible();
     await expect(a.getByTestId('preview-erro')).toHaveCount(0);
 

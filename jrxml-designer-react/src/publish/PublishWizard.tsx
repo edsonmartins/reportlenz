@@ -26,8 +26,8 @@ interface GateDoServico {
 
 /** Títulos dos gates avaliados só no serviço (sem equivalente no jrxml-core). */
 const TITULOS_DO_SERVICO: Record<string, string> = {
-  G7: 'Segurança de expressão — só vocabulário permitido (ADR-016)',
-  G8: 'Subreports — templates referenciados publicados e sem ciclo (ADR-020)',
+  G7: 'As fórmulas usam só funções permitidas',
+  G8: 'Os relatórios de dentro deste já estão publicados',
 };
 
 interface VerificacaoDoServico {
@@ -137,7 +137,7 @@ export function PublishWizard({ aberto, onFechar }: { aberto: boolean; onFechar:
   const gateDoServico = (codigo: string) => servico?.gates.find((g) => g.gate === codigo);
 
   return (
-    <Modal opened={aberto} onClose={onFechar} title="Publicar — gates de governança (G1–G8)"
+    <Modal opened={aberto} onClose={onFechar} title="Conferência antes de publicar"
       size={560} transitionProps={{ duration: 0 }}>
       <Stack gap={6}>
         {resultado?.gates.map((g) => {
@@ -152,7 +152,7 @@ export function PublishWizard({ aberto, onFechar }: { aberto: boolean; onFechar:
               <div style={{ flex: 1 }}>
                 <Text size="xs">
                   {g.titulo}
-                  {confirmacao?.verde && g.gate === 'G1' && ' — confirmado pela Library 7.0.7'}
+                  {confirmacao?.verde && g.gate === 'G1' && ', confirmado pelo servidor'}
                 </Text>
                 {!verde &&
                   erros.slice(0, 3).map((e, i) => (
@@ -174,7 +174,7 @@ export function PublishWizard({ aberto, onFechar }: { aberto: boolean; onFechar:
                 {g.gate}
               </Badge>
               <div style={{ flex: 1 }}>
-                <Text size="xs">{TITULOS_DO_SERVICO[g.gate] ?? 'Gate do serviço de render'}</Text>
+                <Text size="xs">{TITULOS_DO_SERVICO[g.gate] ?? 'Conferência do servidor'}</Text>
                 {!g.verde &&
                   g.erros.slice(0, 3).map((e, i) => (
                     <Text size="xs" c="red.7" key={i}>
@@ -188,29 +188,29 @@ export function PublishWizard({ aberto, onFechar }: { aberto: boolean; onFechar:
         {erroDoServico && (
           <Alert color="red" p="xs" data-testid="publish-sem-autoridade">
             <Text size="xs">
-              Não foi possível confirmar os gates pela Library real ({erroDoServico}). Sem a
-              verificação autoritativa o publish fica BLOQUEADO (I-5).
+              O servidor não confirmou ({erroDoServico}). Sem essa confirmação a versão não é publicada.
+              Tente de novo em instantes.
             </Text>
           </Alert>
         )}
         {!servico && !erroDoServico && resultado?.jrxml && (
           <Text size="xs" c="dimmed">
-            Confirmando pela Library 7.0.7 (serviço de render)…
+            Conferindo no servidor…
           </Text>
         )}
 
         <Group justify="space-between" mt={6}>
           <Text size="xs" c="dimmed">
-            hash: {resultado?.jrxmlHash.slice(0, 16)}…
+            código do desenho: {resultado?.jrxmlHash.slice(0, 16)}…
           </Text>
           <Button size="compact-sm" disabled={!tudoVerde} onClick={() => void publicar()} data-testid="publish-confirmar">
-            Publicar e gerar pacote
+            Publicar esta versão
           </Button>
         </Group>
         {publicado && (
           <Text size="xs" c="green" data-testid="publish-ok">
-            ✓ Versão {versaoPublicada} publicada (imutável — nova edição cria nova versão) e pacote de
-            integração gerado (registro + JRXML + inputSchema + tipos TS + record Java).
+            ✓ Versão {versaoPublicada} publicada. Ela não muda mais: a próxima edição cria outra versão.
+            {integracao.baixarPacoteDeIntegracao && ' O pacote de integração foi baixado.'}
           </Text>
         )}
       </Stack>

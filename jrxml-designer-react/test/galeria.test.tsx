@@ -31,7 +31,7 @@ describe('jrxml-designer-react · galeria (7.2)', () => {
     }
     expect(screen.getByText('Comprovante de entrega')).toBeInTheDocument();
     expect(screen.getByText(/Térmica está fora de escopo/)).toBeInTheDocument(); // ADR-011 até na galeria
-    expect(screen.getByText(/sem query embutida/)).toBeInTheDocument(); // contract-first na intro
+    expect(screen.getByText(/sem consulta a banco no desenho/)).toBeInTheDocument(); // contract-first na intro
     // Etiqueta anuncia as 3 colunas
     expect(within(screen.getByTestId('modelo-etiqueta_a4')).getByText('3 colunas')).toBeInTheDocument();
   });
@@ -98,8 +98,8 @@ describe('jrxml-designer-react · tooltips de auto-explicação (7.1)', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Snap' }));
     expect(await screen.findByText(/gruda em bordas\/centros vizinhos/)).toBeInTheDocument();
 
-    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
-    expect(await screen.findByText(/o canvas é aproximação/)).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Ver prévia' }));
+    expect(await screen.findByText(/O desenho do editor é uma aproximação/)).toBeInTheDocument();
 
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'desfazer' }));
     expect(await screen.findByText(/Desfazer \(Ctrl\+Z\)/)).toBeInTheDocument();

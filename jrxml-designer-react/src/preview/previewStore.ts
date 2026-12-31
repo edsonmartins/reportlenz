@@ -1,6 +1,6 @@
 /**
  * Estado do preview real (RFC-004 §7 / ADR-008, tarefa phase-2/5.2): o botão
- * "Renderizar (Jasper)" envia JRXML + sampleData + inputSchema ao
+ * "Ver prévia" envia JRXML + sampleData + inputSchema ao
  * `POST /render/preview` e recebe PNG por página — a VERDADE do engine (I-8).
  */
 import { buildInputSchema, datasourceCampo, extractContract, serializeJrxml } from '@archbase/reportlenz-jrxml-core';

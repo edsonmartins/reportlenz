@@ -74,7 +74,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
 
   it('5.1: o canvas carrega o rótulo de aproximação (I-8)', () => {
     renderApp();
-    expect(screen.getByTestId('rotulo-aproximacao')).toHaveTextContent('Aproximação — a verdade é o render Jasper');
+    expect(screen.getByTestId('rotulo-aproximacao')).toHaveTextContent('Aproximação. O resultado de verdade está em Prévia');
   });
 
   it('contrato alterado: o preview volta aos dados genéricos (que satisfazem o contrato novo)', async () => {
@@ -85,7 +85,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderApp();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
 
     const corpo = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string) as { sampleData: Record<string, unknown> };
@@ -93,12 +93,12 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     expect(corpo.sampleData['observacao']).toBe('observacao exemplo');
   });
 
-  it('Renderizar (Jasper) envia jrxml+sampleData+inputSchema e mostra o PNG', async () => {
+  it('"Ver prévia" envia jrxml+sampleData+inputSchema e mostra o PNG', async () => {
     const fetchMock = vi.fn().mockResolvedValue(respostaPng(1));
     vi.stubGlobal('fetch', fetchMock);
     renderApp();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
 
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
 
@@ -122,7 +122,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(resposta422()));
     renderApp();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
 
     await waitFor(() => expect(screen.getByTestId('preview-erro')).toBeInTheDocument());
     expect(screen.getByText(/\$\.cliente\.nome: obrigatório/)).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderApp();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-paginacao')).toHaveTextContent('1 / 3'));
 
     fireEvent.click(screen.getByRole('button', { name: 'próxima página' }));
@@ -148,23 +148,23 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
     renderApp();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-erro')).toBeInTheDocument());
     expect(screen.getByText(/indisponível/)).toBeInTheDocument();
   });
 
-  it('ADR-024: Editor e Preview são abas; "Renderizar (Jasper)" leva à aba Preview com o selo do engine', async () => {
+  it('ADR-024: Editor e Prévia são abas; "Ver prévia" leva à aba com o selo "como vai sair"', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respostaPng(1)));
     renderApp();
     expect(screen.getByRole('tab', { name: 'Editor' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByTestId('aba-preview')).not.toBeInTheDocument();
     expect(screen.getByTestId('aba-editor')).toBeVisible();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
 
-    expect(screen.getByRole('tab', { name: 'Preview (Jasper)' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Prévia' })).toHaveAttribute('aria-selected', 'true');
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
-    expect(screen.getByText('verdade do engine')).toBeInTheDocument();
+    expect(screen.getByText('como vai sair')).toBeInTheDocument();
     expect(screen.getByTestId('aba-editor')).not.toBeVisible(); // oculto, mas montado
   });
 
@@ -172,7 +172,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     const fetchMock = vi.fn().mockResolvedValue(respostaPng(1));
     vi.stubGlobal('fetch', fetchMock);
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -181,7 +181,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     const fetchMock = vi.fn().mockResolvedValue(respostaPng(1));
     vi.stubGlobal('fetch', fetchMock);
     renderApp();
-    fireEvent.click(screen.getByRole('tab', { name: 'Preview (Jasper)' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -190,12 +190,12 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     const fetchMock = vi.fn().mockResolvedValue(respostaPng(1));
     vi.stubGlobal('fetch', fetchMock);
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
 
     fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
     useDocumentoStore.getState().novoDocumento({ ...useDocumentoStore.getState().template!, name: 'fatura_alterada' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Preview (Jasper)' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Prévia' }));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const corpo = JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string) as { jrxml: string };
@@ -208,7 +208,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
     useCanvasStore.setState({ zoom: 1.5 });
     useDocumentoStore.getState().selecionar({ banda: { tipo: 'secao', secao: 'title' }, indice: 0 });
     renderApp();
-    fireEvent.click(screen.getByRole('tab', { name: 'Preview (Jasper)' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('tab', { name: 'Editor' }));
     expect(useCanvasStore.getState().zoom).toBe(1.5);
@@ -219,7 +219,7 @@ describe('jrxml-designer-react · preview (5.1-5.2)', () => {
   it('Scenario "Página legível": zoom ajusta à largura por padrão; página inteira e percentual disponíveis', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respostaPng(1)));
     renderApp();
-    fireEvent.click(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ver prévia' }));
     await waitFor(() => expect(screen.getByTestId('preview-img')).toBeInTheDocument());
     expect(screen.getByTestId('preview-img')).toHaveStyle({ width: '100%' });
 

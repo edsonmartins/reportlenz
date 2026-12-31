@@ -31,7 +31,7 @@ describe('jrxml-designer-react · DataContractPanel (4.1-4.2)', () => {
   it('lista o contrato do template e pergunta "quais campos", nunca "qual query"', () => {
     renderApp();
     const painel = screen.getByTestId('data-contract-panel');
-    expect(within(painel).getByText(/Quais campos este relatório espera/)).toBeInTheDocument();
+    expect(within(painel).getByText(/Quais campos este relatório recebe/)).toBeInTheDocument();
     expect(screen.getByTestId('field-categoria')).toBeInTheDocument();
     expect(screen.getByTestId('field-itens')).toBeInTheDocument();
 
@@ -118,6 +118,6 @@ describe('jrxml-designer-react · DataContractPanel (4.1-4.2)', () => {
 
     // Variável NÃO vaza para o payload (RFC-002 §2).
     expect(screen.getByTestId('input-schema').textContent).not.toContain('soma_itens');
-    expect(screen.getByText(/calculadas, fora do payload/)).toBeInTheDocument();
+    expect(screen.getByText(/calculadas no relatório/)).toBeInTheDocument();
   });
 });
