@@ -371,10 +371,10 @@ function SemDocumento() {
   return (
     <Stack align="center" justify="center" gap="xs" style={{ flex: 1 }} data-testid="sem-documento">
       <Text size="sm" c="dimmed">
-        Nenhum template aberto.
+        Nenhum modelo aberto.
       </Text>
       <Button size="xs" variant="light" onClick={() => instancia.documento.getState().novoDocumento(criarTemplateEmBranco())}>
-        Novo template em branco
+        Novo modelo em branco
       </Button>
     </Stack>
   );

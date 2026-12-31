@@ -31,7 +31,7 @@ describe('jrxml-designer-react · galeria (7.2)', () => {
     }
     expect(screen.getByText('Comprovante de entrega')).toBeInTheDocument();
     expect(screen.getByText(/Térmica está fora de escopo/)).toBeInTheDocument(); // ADR-011 até na galeria
-    expect(screen.getByText(/sem query embutida/)).toBeInTheDocument(); // contract-first na intro
+    expect(screen.getByText(/sem consulta a banco no desenho/)).toBeInTheDocument(); // contract-first na intro
     // Etiqueta anuncia as 3 colunas
     expect(within(screen.getByTestId('modelo-etiqueta_a4')).getByText('3 colunas')).toBeInTheDocument();
   });

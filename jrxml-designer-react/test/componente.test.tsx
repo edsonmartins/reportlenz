@@ -91,7 +91,7 @@ describe('@archbase/reportlenz-designer-react · <ReportLenzDesigner> modo regis
     unmount();
     comMantine(<ReportLenzDesigner recursos={{ galeria: false }} />);
     expect(screen.getByTestId('sem-documento')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Novo template em branco' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Novo modelo em branco' }));
     expect(screen.getByTestId('nome-do-template')).toHaveTextContent('novo_relatorio');
   });
 

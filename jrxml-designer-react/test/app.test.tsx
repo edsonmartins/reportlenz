@@ -19,7 +19,7 @@ describe('jrxml-designer-react · App shell (1.1)', () => {
 
   it('sem documento: mostra a galeria de modelos pt-BR', () => {
     renderApp();
-    expect(screen.getByText('Novo template')).toBeInTheDocument();
+    expect(screen.getByText('Novo modelo')).toBeInTheDocument();
     expect(screen.getByTestId('galeria')).toBeInTheDocument();
     expect(screen.getByTestId('modelo-fatura')).toBeInTheDocument();
   });

@@ -37,7 +37,7 @@ export const MODELOS: Modelo[] = [
     chave: 'em_branco',
     familia: 'Comece por aqui',
     titulo: 'Em branco',
-    descricao: 'Página A4 vazia com uma banda de detalhe. Declare o contrato e monte do zero.',
+    descricao: 'Página A4 vazia. Diga quais dados ela usa e monte do zero.',
     criar: criarTemplateEmBranco,
   },
   {
@@ -187,10 +187,10 @@ function CartaoDeModelo({ modelo }: { modelo: Modelo }) {
 export function Galeria() {
   return (
     <Stack gap="sm" p="md" maw={860} data-testid="galeria">
-      <Title order={3}>Novo template</Title>
+      <Title order={3}>Novo modelo</Title>
       <Text size="sm" c="dimmed">
-        Comece por um modelo pt-BR — todos contract-first (o relatório declara os campos que espera; os dados
-        chegam prontos, sem query embutida).
+        Comece por um modelo pronto. O relatório diz quais dados usa, e eles chegam prontos do sistema, sem consulta a
+        banco no desenho.
       </Text>
       <SecaoDeTiposDeDocumento />
       {FAMILIAS.map((familia) => (

@@ -25,6 +25,7 @@ e tooltips com número de ADR e de RFC.
 | Contrato de dados · Push | Dados do relatório |
 | Publicar — gates de governança (G1–G8) | Conferência antes de publicar |
 | Publicar e gerar pacote | Publicar esta versão |
+| Novo template | Novo modelo |
 
 3. Os códigos G1 a G8 seguem no selo de cada conferência: são a referência do suporte. O título ao lado diz o que
    foi conferido.
