@@ -52,7 +52,7 @@ describe('jrxml-designer-react · estado por instância (ADR-025)', () => {
 
   it('abas independentes: Preview numa, Editor na outra', () => {
     const { a, b, A } = duasInstancias();
-    fireEvent.click(A.getByRole('tab', { name: 'Preview (Jasper)' }));
+    fireEvent.click(A.getByRole('tab', { name: 'Prévia' }));
     expect(a.preview.getState().aba).toBe('preview');
     expect(b.preview.getState().aba).toBe('editor');
   });

@@ -136,7 +136,7 @@ export function Canvas() {
             marginBottom: 6,
           }}
         >
-          Aproximação — a verdade é o render Jasper
+          Aproximação. O resultado de verdade está em Prévia
         </div>
         <PaginaCanvas
           pageFormat={pf}

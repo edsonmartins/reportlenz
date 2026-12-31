@@ -61,9 +61,13 @@ describe('jrxml-designer-react · Publish Wizard — gates G1–G6 (Fase 4, bloc
     renderApp();
     abrirWizard();
 
-    await waitFor(() => expect(screen.getByText(/confirmado pela Library/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/confirmado pelo servidor/)).toBeInTheDocument());
     for (const g of ['G1', 'G2', 'G3', 'G4', 'G5', 'G6']) {
       expect(screen.getByTestId(`gate-${g}`)).toHaveAttribute('data-verde');
+    }
+    // ADR-034: nenhum título de conferência traz sigla do código para a pessoa.
+    for (const g of ['G1', 'G2', 'G3', 'G4', 'G5', 'G6']) {
+      expect(screen.getByTestId(`gate-${g}`).textContent).not.toMatch(/ADR|RFC|Library|dialeto|inputSchema|jrxml/i);
     }
     // Enviou jrxml + inputSchema + hash para a verificação autoritativa.
     const corpo = JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string) as {
@@ -148,7 +152,7 @@ describe('jrxml-designer-react · Publish Wizard — gates G1–G6 (Fase 4, bloc
 
     await waitFor(() => expect(screen.getByTestId('gate-G7')).toBeInTheDocument());
     expect(screen.getByTestId('gate-G7')).not.toHaveAttribute('data-verde');
-    expect(screen.getByText(/Segurança de expressão/)).toBeInTheDocument();
+    expect(screen.getByText(/só funções permitidas/)).toBeInTheDocument();
     expect(screen.getByText(/"Runtime" não permitido/)).toBeInTheDocument();
     expect(screen.getByTestId('publish-confirmar')).toBeDisabled();
   });

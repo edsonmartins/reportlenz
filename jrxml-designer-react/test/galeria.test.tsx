@@ -98,8 +98,8 @@ describe('jrxml-designer-react · tooltips de auto-explicação (7.1)', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Snap' }));
     expect(await screen.findByText(/gruda em bordas\/centros vizinhos/)).toBeInTheDocument();
 
-    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Renderizar (Jasper)' }));
-    expect(await screen.findByText(/o canvas é aproximação/)).toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Ver prévia' }));
+    expect(await screen.findByText(/O desenho do editor é uma aproximação/)).toBeInTheDocument();
 
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'desfazer' }));
     expect(await screen.findByText(/Desfazer \(Ctrl\+Z\)/)).toBeInTheDocument();

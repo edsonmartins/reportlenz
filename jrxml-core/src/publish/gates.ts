@@ -37,12 +37,12 @@ export interface ResultadoDosGates {
 }
 
 const TITULOS: Record<CodigoDeGate, string> = {
-  G1: 'Dialeto 7 aceito (estrutural; a Library confirma no publish)',
-  G2: 'Anti-Pull — sem query/conexão embutida',
-  G3: 'Integridade de expressão — $F/$P/$V referenciam o contrato',
-  G4: 'Dialeto — sem construções 6.x',
-  G5: 'Contrato presente — inputSchema gerado',
-  G6: 'Hash — jrxml_hash recalculado e consistente',
+  G1: 'O desenho está bem formado',
+  G2: 'Nenhuma consulta a banco dentro do relatório',
+  G3: 'As fórmulas usam só dados que o relatório recebe',
+  G4: 'O desenho está no formato atual',
+  G5: 'Os dados do relatório estão declarados',
+  G6: 'O desenho conferido é o que será publicado',
 };
 
 function gate(codigo: CodigoDeGate, erros: ParseError[]): ResultadoDeGate {

@@ -23,7 +23,7 @@ const MODELOS = Object.entries(REFERENCE_TEMPLATES)
 async function renderizarEComparar(page: Page, chave: string): Promise<void> {
   const [resposta] = await Promise.all([
     page.waitForResponse((r) => r.url().endsWith('/render/preview') && r.request().method() === 'POST'),
-    page.getByRole('button', { name: 'Renderizar (Jasper)' }).click(),
+    page.getByRole('button', { name: 'Ver prévia' }).click(),
   ]);
   expect(resposta.status(), await resposta.text().catch(() => '')).toBe(200);
   await expect(page.getByTestId('preview-img')).toBeVisible();
